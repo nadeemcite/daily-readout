@@ -13,6 +13,17 @@ database:
   # Used when the readout_db_url secret is not available (local dev).
   fallback_url: "sqlite:///data/readout.sqlite3"
 
+# Read-Aloud voice: Phonon (Gradium) via the local `ptts` runtime (Ollama's phonon needs Apple MLX).
+# The page shows read_aloud.text; the voice reads read_aloud.speak (numbers/acronyms spelled out).
+tts:
+  enabled: true
+  model: null          # null = ptts default (hf://gradium/phonon-31m-en, Apache-2.0)
+  voice: Hadley        # any English voice from the Phonon catalog (e.g. Tilly, Harper, Juniper)
+  quant: q8
+  pause_ms: 300        # silence between sentences
+  bitrate: 64k
+  seed: 4242           # fixed so re-renders give the same audio
+
 models:
   content: ["deepseek-v4.1-flash", "kimi-k3", "glm-5"]   # P2: pick via quality check
   grading: "glm-5"

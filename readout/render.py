@@ -16,6 +16,7 @@ from . import ROOT
 from .config import load_config
 from .puzzles import word_search
 from .schema import Edition
+from .speech import sentence_ids, spoken
 
 CONTENT_DIR = ROOT / "content" / "editions"
 TEMPLATES = ROOT / "templates"
@@ -38,6 +39,22 @@ def load_edition(path: Path) -> Edition:
     return Edition.model_validate(raw)
 
 
+def read_audio(ed: Edition) -> dict[str, Any] | None:
+    """Client data for the Phonon Read-Aloud track, if one was built for the current script."""
+    from . import tts
+
+    m = tts.load_manifest(ed)
+    if not m:
+        return None
+    words = ed.read_aloud.text.split(" ")
+    return {
+        "src": m["file"],
+        "sentences": m["sentences"],
+        "sentenceOf": sentence_ids(words),
+        "weights": [max(1, len(spoken(w))) for w in words],
+    }
+
+
 def build_context(ed: Edition) -> dict[str, Any]:
     pz = ed.puzzle
     grid, placed = word_search([w.word for w in pz.word_search], pz.grid_size, seed=ed.date.isoformat())
@@ -51,6 +68,7 @@ def build_context(ed: Edition) -> dict[str, Any]:
         "stumbles": ed.read_aloud.demo_stumbles,
         "tokens": ed.tech_word.tokens,
         "mega": [q.model_dump() for q in ed.sunday.mega_quiz] if ed.sunday else [],
+        "readAudio": read_audio(ed),
     }
     return {"e": ed, "grid": grid, "client_json": json.dumps(client, ensure_ascii=False).replace("</", "<\\/")}
 
@@ -80,16 +98,29 @@ def render_edition(ed: Edition, out_dir: Path) -> Path:
     dest = out_dir / "e" / ed.date.isoformat() / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(html, encoding="utf-8")
+    if (audio := read_audio(ed)):
+        from . import tts
+
+        shutil.copy2(tts.AUDIO_DIR / ed.date.isoformat() / audio["src"], dest.parent / audio["src"])
     return dest
 
 
-def render_all(paths: list[str] | None = None) -> list[Path]:
+def render_all(paths: list[str] | None = None, audio: bool = False) -> list[Path]:
+    """Render editions to static HTML. With audio=True, (re)build missing Read-Aloud audio first."""
     out_dir = ROOT / load_config()["site"]["out_dir"]
     files = [Path(p) for p in paths] if paths else sorted(CONTENT_DIR.glob("*.json"))
     if (out_dir / "assets").exists():
         shutil.rmtree(out_dir / "assets")
     shutil.copytree(STATIC, out_dir / "assets")
     eds = [load_edition(f) for f in files]
+    if audio:
+        from . import tts
+
+        if tts.settings()["enabled"] and tts.available():
+            for ed in eds:
+                tts.build_read_audio(ed)
+        else:
+            print("tts: skipped (disabled, or ptts/ffmpeg not installed); browser voice is used")
     outs = [render_edition(ed, out_dir) for ed in eds]
     index = _env().get_template("index.html.j2").render(editions=sorted(eds, key=lambda e: e.date, reverse=True))
     (out_dir / "index.html").write_text(index, encoding="utf-8")

@@ -114,8 +114,47 @@
     if (onWord) u.onboundary = (ev) => { if (ev.name === "word" || ev.name === undefined) onWord(ev.charIndex); };
     synth.speak(u);
   }
+  // Read-Aloud with the pre-built Phonon track: the voice reads a spoken script
+  // ("sixty" for "60"); each display word belongs to a sentence with known start/end
+  // times, and words inside a sentence share its time by their spoken length.
+  const RA = D.readAudio;
+  let raAudio = null, raFrame = 0;
+  function playStory(btn) {
+    const spans = $$("#story .w");
+    const clear = () => spans.forEach((s) => s.classList.remove("reading"));
+    if (!raAudio) {
+      raAudio = new Audio(RA.src);
+      raAudio.preload = "auto";
+      const bySent = RA.sentences.map(() => []);
+      RA.sentenceOf.forEach((si, wi) => bySent[si] && bySent[si].push(wi));
+      let lit = -1;
+      const follow = () => {
+        const t = raAudio.currentTime;
+        const si = RA.sentences.findIndex(([a, b]) => t >= a && t < b);
+        let wi = -1;
+        if (si >= 0) {
+          const [a, b] = RA.sentences[si], ws = bySent[si];
+          const total = ws.reduce((n, w) => n + RA.weights[w], 0);
+          let pos = ((t - a) / (b - a)) * total;
+          wi = ws[ws.length - 1];
+          for (const w of ws) { pos -= RA.weights[w]; if (pos < 0) { wi = w; break; } }
+        }
+        if (wi !== lit) { if (lit >= 0) spans[lit].classList.remove("reading"); if (wi >= 0) spans[wi].classList.add("reading"); lit = wi; }
+        if (!raAudio.paused) raFrame = requestAnimationFrame(follow);
+      };
+      raAudio.addEventListener("play", () => { $$(".speaking").forEach((x) => x.classList.remove("speaking")); btn.classList.add("speaking"); cancelAnimationFrame(raFrame); raFrame = requestAnimationFrame(follow); });
+      raAudio.addEventListener("pause", () => { btn.classList.remove("speaking"); cancelAnimationFrame(raFrame); });
+      raAudio.addEventListener("ended", () => { btn.classList.remove("speaking"); clear(); lit = -1; raAudio.currentTime = 0; });
+      raAudio.addEventListener("error", () => { btn.classList.remove("speaking"); RA.broken = true; });
+    }
+    if (synth) synth.cancel();
+    raAudio.play().catch(() => {});
+  }
   $$(".btn-speak").forEach((b) => b.addEventListener("click", () => {
-    if (b.classList.contains("speaking")) { synth.cancel(); b.classList.remove("speaking"); return; }
+    if (raAudio && !raAudio.paused && b.dataset.sayEl === "story") { raAudio.pause(); return; }
+    if (b.classList.contains("speaking")) { if (synth) synth.cancel(); b.classList.remove("speaking"); return; }
+    if (raAudio && !raAudio.paused) raAudio.pause();
+    if (b.dataset.sayEl === "story" && RA && !RA.broken) { playStory(b); return; }
     if (b.dataset.sayEl === "story") {
       const spans = $$("#story .w");
       const starts = []; let pos = 0;

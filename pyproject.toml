@@ -14,6 +14,8 @@ dependencies = [
 
 [project.optional-dependencies]
 gcp = ["google-cloud-secret-manager>=2.20"]
+# Phonon text-to-speech (Gradium), runs on CPU. Also needs ffmpeg on PATH for MP3.
+tts = ["ptts>=0.9", "numpy>=1.26"]
 
 [dependency-groups]
 dev = ["pytest>=8", "httpx>=0.27"]

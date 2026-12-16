@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .speech import check_spoken, sentences, spoken
+
 
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -73,6 +75,9 @@ class ReadAloud(Strict):
     title: str
     kind: Literal["story", "news"]
     text: str
+    # What the voice (Phonon) reads: same sentences, but numbers/symbols/acronyms written
+    # the way they are said ("23" -> "twenty three"). Derived from `text` when omitted.
+    speak: str | None = None
     tricky_words: list[str] = []
     demo_stumbles: list[str] = []  # P1 only: stand-in until server STT (P3)
 
@@ -81,6 +86,12 @@ class ReadAloud(Strict):
         n = len(self.text.split())
         if not 150 <= n <= 200:
             raise ValueError(f"read-aloud text must be 150-200 words, got {n}")
+        if self.speak is None:
+            self.speak = spoken(self.text)
+        check_spoken(self.speak)
+        a, b = len(sentences(self.text)), len(sentences(self.speak))
+        if a != b:
+            raise ValueError(f"read-aloud speak must have the same sentences as text ({b} vs {a})")
         return self
 
 
