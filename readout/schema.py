@@ -146,6 +146,12 @@ class Flashback(Strict):
     fun_fact: str
 
 
+class CuriosityInbox(Strict):
+    """'Kuch naya jaanna hai?' box. Wishes are saved via POST /api/wish (P3); count is filled by the generator (P2)."""
+
+    queued: int = Field(default=0, ge=0)
+
+
 class WeekDay(Strict):
     day: str
     word: str
@@ -173,6 +179,7 @@ class Edition(Strict):
     puzzle: Puzzle
     comic: Comic
     flashback: Flashback
+    curiosity: CuriosityInbox = CuriosityInbox()
     sunday: Sunday | None = None
 
     @model_validator(mode="after")

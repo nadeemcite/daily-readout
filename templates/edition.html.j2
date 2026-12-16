@@ -352,6 +352,32 @@
   <p class="sample-note">Preview build: saved in this browser only. Server save, streaks &amp; badges come in P3.</p>
 </section>
 
+<!-- ============ CURIOSITY INBOX ============ -->
+<section class="card c-wish span-12" id="wish" data-section="wish">
+  <span class="label">💡 Curiosity Inbox</span>
+  <span class="sticker sticker-wish">{{ e.curiosity.queued }} wish{{ '' if e.curiosity.queued == 1 else 'es' }} in the queue</span>
+  <div class="wish-wrap">
+    <div class="wish-intro">
+      <h2>Kuch naya jaanna hai?</h2>
+      <p>Wondering about something? Tell us. A future edition will turn your wish into a word, a story or a puzzle.</p>
+    </div>
+    <form class="wish-form" id="wish-form" action="/api/wish" method="post" data-demo="1">
+      <label class="sr-only" for="wish-text">Your wish</label>
+      <textarea id="wish-text" name="text" rows="2" maxlength="280" placeholder="e.g. How do volcanoes work? What is a black hole?"></textarea>
+      <div class="row wish-row">
+        <fieldset class="wish-prio">
+          <legend class="sr-only">Priority</legend>
+          <label><input type="radio" name="priority" value="normal" checked> 🙂 Whenever</label>
+          <label><input type="radio" name="priority" value="high"> 🔥 Really want to know!</label>
+        </fieldset>
+        <button type="submit" class="btn btn-primary" id="wish-btn">✨ Send my wish</button>
+      </div>
+      <p class="wish-msg" id="wish-msg" role="status" hidden></p>
+    </form>
+  </div>
+  <p class="sample-note">Preview build: wishes are not saved yet. Saving arrives in P3 (/api/wish).</p>
+</section>
+
 </main>
 
 <footer class="foot">

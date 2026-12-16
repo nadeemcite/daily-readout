@@ -2,6 +2,7 @@
   "extends": "2026-12-16",
   "date": "2026-12-20",
   "kind": "sunday",
+  "curiosity": {"queued": 3},
   "masthead": {
     "edition_no": 16,
     "streak": 10,

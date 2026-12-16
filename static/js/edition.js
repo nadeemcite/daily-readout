@@ -55,6 +55,19 @@
   }, { rootMargin: "-45% 0px -50% 0px" });
   $$("main > section[id]").forEach((s) => io.observe(s));
 
+  /* ---------- curiosity inbox (demo until P3 /api/wish) ---------- */
+  const wishForm = $("#wish-form");
+  if (wishForm) wishForm.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const box = $("#wish-text"), msg = $("#wish-msg");
+    const text = box.value.trim();
+    msg.hidden = false;
+    msg.textContent = text
+      ? "📬 Demo only: nice wish! In the real paper it would join the queue for a future edition."
+      : "✏️ Type a wish first!";
+    if (text) box.value = "";
+  });
+
   /* ---------- text-to-speech ---------- */
   const synth = window.speechSynthesis;
   function pickVoice() {

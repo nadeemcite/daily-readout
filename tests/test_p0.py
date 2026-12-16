@@ -9,7 +9,7 @@ from datetime import date
 
 def test_migrations_sqlite_idempotent():
     conn = db.connect("sqlite:///:memory:")
-    assert db.migrate(conn, "sqlite") == ["0001_init", "0002_wishes"]
+    assert db.migrate(conn, "sqlite") == ["0001_init", "0002_wishes", "0003_wishes_source_edition_only"]
     assert db.migrate(conn, "sqlite") == []
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"editions", "items", "responses", "words", "streaks", "wishes", "schema_migrations"} <= tables
@@ -26,9 +26,12 @@ def test_schema_constraints():
 
 
 def test_postgres_rendering_has_no_placeholders():
-    for _, path in db.migration_files():
+    files = db.migration_files("postgres")
+    assert not any(p.name.endswith(".sqlite.sql") for _, p in files)
+    for _, path in files:
         sql = db.render_sql(path.read_text(), "postgres")
-        assert "{{" not in sql and "TIMESTAMPTZ" in sql
+        assert "{{" not in sql
+    assert {v for v, _ in files} == {v for v, _ in db.migration_files("sqlite")}
 
 
 def test_secret_env_first_and_masked(monkeypatch):
@@ -61,10 +64,10 @@ def test_wishes_table():
     conn = db.connect("sqlite:///:memory:")
     db.migrate(conn, "sqlite")
     conn.execute("INSERT INTO editions (edition_date, edition_no, content) VALUES ('2026-12-16', 1, '{}')")
-    conn.execute("INSERT INTO wishes (text, source) VALUES ('How does speculative decoding work?', 'bob')")
+    conn.execute("INSERT INTO wishes (text) VALUES ('How does speculative decoding work?')")
     conn.execute("INSERT INTO wishes (text, priority) VALUES ('What is RLHF?', 'high')")
     row = conn.execute("SELECT source, priority, status, used_in_edition, added_at FROM wishes WHERE id = 1").fetchone()
-    assert tuple(row)[:4] == ("bob", "normal", "queued", None) and row["added_at"]
+    assert tuple(row)[:4] == ("edition", "normal", "queued", None) and row["added_at"]
     order = [r[0] for r in conn.execute(
         "SELECT id FROM wishes WHERE status = 'queued' "
         "ORDER BY CASE priority WHEN 'high' THEN 0 ELSE 1 END, added_at, id")]
@@ -72,10 +75,29 @@ def test_wishes_table():
     conn.execute("UPDATE wishes SET status = 'used', used_in_edition = 1 WHERE id = 2")
     for bad in ("INSERT INTO wishes (text, priority) VALUES ('x', 'urgent')",
                 "INSERT INTO wishes (text, status) VALUES ('x', 'done')",
-                "INSERT INTO wishes (text, source) VALUES ('x', 'email')",
+                "INSERT INTO wishes (text, source) VALUES ('x', 'todoist')",
+                "INSERT INTO wishes (text, source) VALUES ('x', 'bob')",
+                "INSERT INTO wishes (text, source) VALUES ('x', 'manual')",
                 "INSERT INTO wishes (text) VALUES ('   ')",
                 "INSERT INTO wishes (text, used_in_edition) VALUES ('x', 999)"):
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute(bad)
     conn.execute("DELETE FROM editions WHERE id = 1")
     assert conn.execute("SELECT used_in_edition FROM wishes WHERE id = 2").fetchone()[0] is None
+
+
+def test_0003_keeps_existing_wishes():
+    """Rows written under 0002 survive the 0003 rebuild, re-labelled as 'edition'."""
+    conn = db.connect("sqlite:///:memory:")
+    cur = conn.cursor()
+    cur.execute(db.render_sql("CREATE TABLE schema_migrations (version TEXT PRIMARY KEY, applied_at {{TS}} NOT NULL DEFAULT CURRENT_TIMESTAMP)", "sqlite"))
+    for version, path in db.migration_files("sqlite")[:2]:
+        for stmt in db._statements(db.render_sql(path.read_text(), "sqlite")):
+            cur.execute(stmt)
+        cur.execute("INSERT INTO schema_migrations (version) VALUES (?)", (version,))
+    cur.execute("INSERT INTO wishes (text, source, priority) VALUES ('old wish', 'bob', 'high')")
+    conn.commit()
+    assert db.migrate(conn, "sqlite") == ["0003_wishes_source_edition_only"]
+    assert tuple(conn.execute("SELECT text, source, priority FROM wishes").fetchone()) == ("old wish", "edition", "high")
+    idx = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='wishes'")}
+    assert "idx_wishes_queue" in idx

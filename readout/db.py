@@ -8,6 +8,7 @@ placeholders that are expanded per dialect:
   {{TS}}    timestamp column (TEXT ISO-8601 on SQLite, TIMESTAMPTZ on Postgres)
 
 Everything else must be portable SQL (CHECK constraints, FKs, indexes, CURRENT_TIMESTAMP).
+Non-portable steps use a per-dialect pair: NNNN_name.sqlite.sql / NNNN_name.postgres.sql.
 """
 
 from __future__ import annotations
@@ -99,9 +100,17 @@ def check(url: str | None = None) -> tuple[bool, str]:
         return False, _redact(f"{type(exc).__name__}: {exc}", url)
 
 
-def migration_files() -> list[tuple[str, Path]]:
-    files = sorted(MIGRATIONS_DIR.glob("[0-9][0-9][0-9][0-9]_*.sql"))
-    return [(f.stem, f) for f in files]
+def migration_files(dialect: str | None = None) -> list[tuple[str, Path]]:
+    """Ordered (version, path) pairs. A shared `NNNN_name.sql` serves every dialect; when a step
+    can't be written portably, ship `NNNN_name.sqlite.sql` + `NNNN_name.postgres.sql` instead."""
+    out: dict[str, Path] = {}
+    for f in sorted(MIGRATIONS_DIR.glob("[0-9][0-9][0-9][0-9]_*.sql")):
+        stem, _, suffix = f.stem.partition(".")
+        if suffix and suffix not in DIALECTS:
+            raise ValueError(f"unknown dialect suffix in {f.name}")
+        if not suffix or suffix == dialect or (dialect is None and stem not in out):
+            out[stem] = f
+    return sorted(out.items())
 
 
 def migrate(conn: Any, dialect: str) -> list[str]:
@@ -117,7 +126,7 @@ def migrate(conn: Any, dialect: str) -> list[str]:
     cur.execute("SELECT version FROM schema_migrations")
     done = {r[0] for r in cur.fetchall()}
     applied: list[str] = []
-    for version, path in migration_files():
+    for version, path in migration_files(dialect):
         if version in done:
             continue
         sql = render_sql(path.read_text(encoding="utf-8"), dialect)

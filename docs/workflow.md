@@ -53,6 +53,9 @@ erDiagram
   streaks { int id PK; date day; int completed; real score; int current_streak; int best_streak; json badges }
 ```
 
+## Curiosity Inbox
+Wishes enter only through the edition's "Kuch naya jaanna hai?" box (POST `/api/wish`, P3). `wishes.source` allows only `edition` (migration 0003); there is no Todoist import for wishes.
+
 ## Spaced repetition (Lafzi rules)
 missed → +1 day (stage reset) · close → +3 days · correct → +7, then +14, then +30.
 
