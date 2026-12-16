@@ -1,0 +1,366 @@
+{% from "partials/characters.j2" import pixel, zara %}
+{%- set w = e.word_wall -%}
+{%- set t = e.tech_word -%}
+{%- set iv = e.interview -%}
+{%- set ra = e.read_aloud -%}
+{%- set pz = e.puzzle -%}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#ffd23f">
+<title>Roz ka Akhbaar · No. {{ e.masthead.edition_no }} · {{ e.date.isoformat() }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:ital,wght@0,400;0,600;0,800;1,400&family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/edition.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📰</text></svg>">
+</head>
+<body class="kind-{{ e.kind }}">
+<a class="skip" href="#word">Skip to today's word</a>
+
+<!-- ============ MASTHEAD ============ -->
+<header class="masthead" id="top">
+  <div class="mast-strip">
+    <span>No. {{ e.masthead.edition_no }}</span>
+    <span class="mast-date">{{ e.date|longdate }}</span>
+    <span>Price: one smile 🙂</span>
+  </div>
+  <div class="mast-main">
+    <div class="mast-title">
+      <h1><span class="t1">Roz</span> <span class="t2">ka</span> <span class="t3">Akhbaar</span></h1>
+      <p class="mast-sub">The Daily Readout · {{ e.masthead.tagline }}</p>
+    </div>
+    <div class="mast-stats">
+      <div class="stat stat-flame" title="Current streak">
+        <span class="flame" aria-hidden="true">🔥</span>
+        <b>{{ e.masthead.streak }}</b><small>day streak</small>
+        <em>best {{ e.masthead.best_streak }}</em>
+      </div>
+      {% if e.masthead.yesterday %}
+      {% set pct = (100 * e.masthead.yesterday.score / e.masthead.yesterday.max)|round|int %}
+      <div class="stat stat-score" title="Yesterday's score" style="--pct: {{ pct }}">
+        <div class="ring"><b>{{ e.masthead.yesterday.score|int }}</b><small>/{{ e.masthead.yesterday.max|int }}</small></div>
+        <small>yesterday</small>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="mast-headline">
+    <span class="extra">EXTRA!</span>
+    <p>{{ e.masthead.headline }}</p>
+    <p class="forecast">☀️ <b>Forecast:</b> {{ e.masthead.forecast }}</p>
+  </div>
+</header>
+
+<!-- ============ NAV + PROGRESS ============ -->
+<nav class="secnav" aria-label="Sections">
+  <div class="progress" aria-hidden="true"><i id="progress-bar"></i></div>
+  <ul>
+    {% if e.sunday %}<li><a href="#sunday" data-nav="sunday">🌞 Sunday</a></li>{% endif %}
+    <li><a href="#word" data-nav="word">🔤 Word</a></li>
+    <li><a href="#tech" data-nav="tech">🤖 Tech</a></li>
+    <li><a href="#interview" data-nav="interview">🎤 Arena</a></li>
+    <li><a href="#read" data-nav="read">📣 Read</a></li>
+    <li><a href="#puzzles" data-nav="puzzles">🧩 Puzzles</a></li>
+    <li><a href="#comic" data-nav="comic">💬 Comic</a></li>
+    <li><a href="#flashback" data-nav="flashback">📜 Flashback</a></li>
+    <li><a href="#done" data-nav="done">✅ Done</a></li>
+  </ul>
+</nav>
+
+<main class="paper">
+
+{% if e.sunday %}{% set s = e.sunday %}
+<!-- ============ SUNDAY SPECIAL ============ -->
+<section class="card c-sunday span-12" id="sunday" data-section="sunday">
+  <div class="sunday-cover">
+    <div class="cover-art" aria-hidden="true">
+      <span class="sun"></span><span class="ray r1"></span><span class="ray r2"></span><span class="ray r3"></span>
+      <span class="cloud c1"></span><span class="cloud c2"></span>
+      <span class="hill h1"></span><span class="hill h2"></span>
+    </div>
+    <div class="cover-text">
+      <span class="label">🌞 Sunday Special</span>
+      <h2>{{ s.cover_title }}</h2>
+      <p>{{ s.cover_blurb }}</p>
+      <small class="note">Cover art is a placeholder — the weekly OpenAI cover lands in P5.</small>
+    </div>
+  </div>
+  <div class="sunday-grid">
+    <div class="report">
+      <h3>📒 Report card</h3>
+      <table>
+        <thead><tr><th>Day</th><th>Word</th><th>Score</th></tr></thead>
+        <tbody>
+        {% for d in s.report %}
+          <tr class="{{ 'done' if d.done else 'missed' }}">
+            <td>{{ d.day }}</td><td>{{ d.word }}</td>
+            <td><span class="bar" style="--p: {{ (100 * d.score / d.max)|round|int }}"><i></i></span> {{ d.score|int }}/{{ d.max|int }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p class="teacher">✍️ <i>{{ s.teacher_note }}</i></p>
+    </div>
+    <div class="mega">
+      <h3>🏆 Mega-quiz</h3>
+      <ol class="quiz" data-quiz="mega">
+        {% for q in s.mega_quiz %}{% set qi = loop.index0 %}
+        <li class="q" data-q="{{ qi }}">
+          <p>{{ q.q }}</p>
+          <div class="opts">{% for o in q.options %}<button type="button" class="opt" data-q="{{ qi }}" data-o="{{ loop.index0 }}">{{ o }}</button>{% endfor %}</div>
+          <p class="why" hidden></p>
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ============ WORD WALL ============ -->
+<section class="card c-word span-7" id="word" data-section="word">
+  <span class="label">🔤 Word Wall</span>
+  {% if w.source == 'lafzi' %}<span class="sticker sticker-due">{% if w.overdue_days %}{{ w.overdue_days }} days overdue!{% else %}From your word bank{% endif %}</span>{% else %}<span class="sticker">Brand new!</span>{% endif %}
+  <div class="word-head">
+    <div>
+      <h2 class="word">{{ w.word }}</h2>
+      <p class="pron"><span class="pos">{{ w.part_of_speech }}</span> <span class="ipa">{{ w.ipa }}</span> · <span class="say">{{ w.say_it }}</span></p>
+      <div class="speak-row">
+        <button type="button" class="btn btn-speak" data-say="{{ w.word }}" data-rate="0.8">🔊 Say it</button>
+        <button type="button" class="btn btn-ghost btn-speak" data-say="{{ w.word }}" data-rate="0.45">🐢 Slowly</button>
+      </div>
+    </div>
+    <div class="word-art art-{{ w.illustration }}" aria-hidden="true">
+      <svg viewBox="0 0 200 160">
+        <rect x="14" y="18" width="172" height="124" rx="14" class="doc"/>
+        <g class="lines">
+          <rect x="32" y="38" width="120" height="8" rx="4"/><rect x="32" y="56" width="136" height="8" rx="4"/>
+          <rect x="32" y="74" width="96" height="8" rx="4"/><rect x="32" y="92" width="128" height="8" rx="4"/>
+          <rect x="32" y="110" width="80" height="8" rx="4"/>
+        </g>
+        <path class="found" d="M142 104 l4 9 10 1 -8 6 3 10 -9 -6 -9 6 3 -10 -8 -6 10 -1z"/>
+        <g class="glass">
+          <circle cx="0" cy="0" r="26" class="lens"/>
+          <circle cx="0" cy="0" r="26" class="rim"/>
+          <path d="M-8 -12 a14 14 0 0 1 14 -4" class="shine"/>
+          <line x1="19" y1="19" x2="40" y2="40" class="handle"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <p class="meaning">{{ w.meaning }}</p>
+  <p class="hinglish"><span>Hinglish hint</span> {{ w.hinglish_hint }}</p>
+  <ul class="examples">
+    {% for ex in w.examples %}
+    <li><button type="button" class="mini-speak btn-speak" data-say="{{ ex }}" aria-label="Read example aloud">🔊</button>
+      <span>{{ ex|highlight(w.word) }}</span></li>
+    {% endfor %}
+  </ul>
+  <div class="chips">
+    {% for s in w.synonyms %}<span class="chip chip-syn">≈ {{ s }}</span>{% endfor %}
+    {% for o in w.opposites %}<span class="chip chip-opp">≠ {{ o }}</span>{% endfor %}
+  </div>
+  <form class="sentence-box" id="sentence-form">
+    <label for="sentence">✏️ <b>Your turn:</b> {{ w.sentence_prompt }}</label>
+    <textarea id="sentence" rows="3" placeholder="Type your sentence here…" required></textarea>
+    <div class="row">
+      <button class="btn btn-primary" type="submit">Check my sentence</button>
+      <span class="counter" id="sentence-count">0 words</span>
+    </div>
+    <div class="feedback" id="sentence-feedback" hidden></div>
+  </form>
+</section>
+
+<!-- ============ TECH WORD ============ -->
+<section class="card c-tech span-5" id="tech" data-section="tech">
+  <span class="label">🤖 Tech Word</span>
+  <h2 class="term">{{ t.term }}</h2>
+  <p class="expansion">{{ t.expansion }}</p>
+  <div class="kv-stage" id="kv" aria-label="Animation: how a KV cache grows token by token">
+    <div class="kv-row kv-tokens" id="kv-tokens"></div>
+    <div class="kv-cache">
+      <div class="kv-label">K</div><div class="kv-row" id="kv-k"></div>
+      <div class="kv-label">V</div><div class="kv-row" id="kv-v"></div>
+    </div>
+    <p class="kv-caption" id="kv-caption">Press play ▶</p>
+    <div class="kv-meter"><span>Work without cache <b id="kv-naive">0</b></span><span>with cache <b id="kv-cached">0</b></span></div>
+    <div class="kv-controls">
+      <button type="button" class="btn btn-small" id="kv-play">▶ Play</button>
+      <button type="button" class="btn btn-small btn-ghost" id="kv-reset">↺ Restart</button>
+    </div>
+  </div>
+  <p class="one-liner">{{ t.one_liner }}</p>
+  <p class="analogy">💡 {{ t.analogy }}</p>
+  <blockquote class="interview-line"><span>Say it in an interview</span>{{ t.interview_line }}</blockquote>
+  {% if t.facts %}<ul class="facts">{% for f in t.facts %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+  <button type="button" class="btn btn-done" data-mark="tech">👍 Got it</button>
+</section>
+
+<!-- ============ INTERVIEW ARENA ============ -->
+<section class="card c-interview span-7" id="interview" data-section="interview">
+  <span class="label">🎤 Interview Arena</span>
+  <div class="iv-meta"><span class="chip">{{ iv.topic }}</span><span class="chip diff-{{ iv.difficulty }}">{{ iv.difficulty }}</span></div>
+  <h2 class="question">{{ iv.question }}</h2>
+  <details class="hint"><summary>🫣 Need a hint?</summary><p>{{ iv.hint }}</p></details>
+  <form id="iv-form">
+    <label for="iv-answer" class="sr">Your answer</label>
+    <textarea id="iv-answer" rows="6" placeholder="Answer like you're in the interview. Bullet points are fine."></textarea>
+    <div class="row">
+      <button class="btn btn-primary" type="submit">🔒 Lock in my answer</button>
+      <span class="counter" id="iv-count">0 words</span>
+    </div>
+  </form>
+  <div class="iv-result" id="iv-result" hidden>
+    <div class="grade">
+      <div class="stars" id="iv-stars" aria-label="score"></div>
+      <p class="sample-note">Sample grading — the real grader arrives in P3.</p>
+    </div>
+    <div class="missed"><b>You missed:</b><ul id="iv-missed"></ul></div>
+    <p class="nice" id="iv-nice"></p>
+  </div>
+  <div class="model-answer" id="iv-model" data-locked="true">
+    <h3>🏅 Model answer <span class="lock" aria-hidden="true">🔒</span></h3>
+    <ol>{% for p in iv.model_answer %}<li>{{ p }}</li>{% endfor %}</ol>
+    <p class="locked-msg">Unlocks after you lock in your answer.</p>
+  </div>
+</section>
+
+<!-- ============ READ-ALOUD CORNER ============ -->
+<section class="card c-read span-5" id="read" data-section="read">
+  <span class="label">📣 Read-Aloud Corner</span>
+  <span class="sticker sticker-kind">{{ ra.kind }}</span>
+  <h2>{{ ra.title }}</h2>
+  <div class="rec">
+    <button type="button" class="rec-btn" id="rec-btn" aria-pressed="false"><span class="dot"></span><span class="rec-label">Record</span></button>
+    <span class="rec-time" id="rec-time">0:00</span>
+    <button type="button" class="btn btn-small btn-ghost btn-speak" data-say-el="story" data-rate="0.95">🔊 Hear it first</button>
+  </div>
+  <audio id="rec-audio" controls hidden></audio>
+  <p class="rec-msg" id="rec-msg" hidden></p>
+  <div class="story" id="story">
+    {%- for word in ra.text.split(' ') -%}
+      {%- set bare = word|lower|replace(',', '')|replace('.', '')|replace(':', '')|replace(';', '') -%}
+      <span class="w{{ ' tricky' if bare in ra.tricky_words else '' }}" data-w="{{ bare }}">{{ word }}</span>{{ ' ' }}
+    {%- endfor -%}
+  </div>
+  <p class="legend"><span class="tricky">dotted</span> = tricky words · <span class="stumble">highlighted</span> = words you stumbled on</p>
+</section>
+
+<!-- ============ PUZZLE PAGE ============ -->
+<section class="card c-puzzle span-12" id="puzzles" data-section="puzzles">
+  <span class="label">🧩 Puzzle Page</span>
+  <div class="puzzle-grid">
+    <div class="ws-wrap">
+      <h3>Word Search <small id="ws-count">0/{{ pz.word_search|length }}</small></h3>
+      <p class="how">Drag across letters (or tap the first and last letter). Words hide in all 8 directions!</p>
+      <div class="ws" id="ws" style="--n: {{ pz.grid_size }}" role="grid" aria-label="Word search grid">
+        {% for row in grid %}{% set r = loop.index0 %}{% for ch in row %}<button type="button" class="cell" data-r="{{ r }}" data-c="{{ loop.index0 }}" tabindex="-1">{{ ch }}</button>{% endfor %}{% endfor %}
+      </div>
+      <ul class="ws-list" id="ws-list">
+        {% for ww in pz.word_search %}<li data-word="{{ ww.word|upper }}"><b>{{ ww.word|upper }}</b><small>{{ ww.clue }}</small></li>{% endfor %}
+      </ul>
+    </div>
+    <div class="side">
+      <div class="quiz-box">
+        <h3>Quick Quiz <small id="quiz-count">0/{{ pz.quiz|length }}</small></h3>
+        <ol class="quiz" data-quiz="main">
+        {% for q in pz.quiz %}{% set qi = loop.index0 %}
+          <li class="q" data-q="{{ qi }}">
+            {% if q.type == 'mcq' %}
+              <p>{{ q.q }}</p>
+              <div class="opts">{% for o in q.options %}<button type="button" class="opt" data-q="{{ qi }}" data-o="{{ loop.index0 }}">{{ o }}</button>{% endfor %}</div>
+            {% else %}
+              {% set parts = q.q.split('____') %}
+              <form class="blank" data-q="{{ qi }}"><p>{{ parts[0] }}<input type="text" aria-label="fill in the blank" autocomplete="off" autocapitalize="off" spellcheck="false" size="10">{{ parts[1] }}</p><button class="btn btn-small" type="submit">Check</button></form>
+            {% endif %}
+            <p class="why" hidden></p>
+          </li>
+        {% endfor %}
+        </ol>
+      </div>
+      <div class="spot-box">
+        <h3>Spot the Wrong Word 🕵️</h3>
+        <p class="how">One word in each sentence doesn't belong. Tap it!</p>
+        {% for s in pz.spot_the_wrong_word %}{% set si = loop.index0 %}
+        <div class="spot" data-s="{{ si }}">
+          <p>{% for word in s.sentence.split(' ') %}<button type="button" class="sw" data-s="{{ si }}" data-w="{{ word|lower|replace('.', '')|replace(',', '') }}">{{ word }}</button> {% endfor %}</p>
+          <p class="why" hidden></p>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ COMIC STRIP ============ -->
+<section class="card c-comic span-12" id="comic" data-section="comic">
+  <span class="label">💬 Comic Strip</span>
+  <h2 class="comic-title">{{ e.comic.title }}</h2>
+  <div class="strip">
+    {% for p in e.comic.panels %}
+    <figure class="panel scene-{{ p.scene }}">
+      {% if p.caption %}<figcaption class="cap">{{ p.caption }}</figcaption>{% endif %}
+      <div class="scene-props" aria-hidden="true"></div>
+      <div class="bubbles">
+        {% for l in p.lines %}<p class="bubble from-{{ l.who }}"><span class="sr">{{ l.who|capitalize }}: </span>{{ l.text|highlight(w.word) }}</p>{% endfor %}
+      </div>
+      <div class="cast">
+        {{ zara(p.mood.get('zara', 'happy')) }}
+        {{ pixel(p.mood.get('pixel', 'happy')) }}
+      </div>
+    </figure>
+    {% endfor %}
+  </div>
+  <button type="button" class="btn btn-done" data-mark="comic">😂 Ha! Read it</button>
+</section>
+
+<!-- ============ PAPER FLASHBACK ============ -->
+<section class="card c-flash span-7" id="flashback" data-section="flashback">
+  <span class="label">📜 Paper Flashback</span>
+  <span class="sticker sticker-series">#{{ e.flashback.series_no }} of 100</span>
+  <h2><a href="{{ e.flashback.link }}" target="_blank" rel="noopener">{{ e.flashback.paper }}</a> <span class="year">{{ e.flashback.year }}</span></h2>
+  <p class="authors">{{ e.flashback.authors }}</p>
+  <p class="para">{{ e.flashback.paragraph }}</p>
+  <p class="funfact"><b>Fun fact!</b> {{ e.flashback.fun_fact }}</p>
+  <div class="row">
+    <a class="btn btn-ghost" href="{{ e.flashback.link }}" target="_blank" rel="noopener" data-mark="flashback">📄 Read the paper</a>
+    <button type="button" class="btn btn-done" data-mark="flashback">✓ Read it</button>
+  </div>
+</section>
+
+<!-- ============ SUBMIT & SCORE ============ -->
+<section class="card c-done span-5" id="done" data-section="done">
+  <span class="label">✅ Submit &amp; Score</span>
+  <h2>All done for today?</h2>
+  <ul class="checklist" id="checklist">
+    {% if e.sunday %}<li data-check="sunday">Sunday mega-quiz</li>{% endif %}
+    <li data-check="word">Word Wall sentence</li>
+    <li data-check="tech">Tech Word</li>
+    <li data-check="interview">Interview answer</li>
+    <li data-check="read">Read aloud</li>
+    <li data-check="puzzles">Puzzles</li>
+    <li data-check="comic">Comic</li>
+    <li data-check="flashback">Paper flashback</li>
+  </ul>
+  <div class="scoreboard"><span>Score so far</span><b id="score-now">0</b><small>/ <span id="score-max">20</span></small></div>
+  <button type="button" class="btn btn-big" id="submit-btn">📰 I'm done!</button>
+  <div class="result" id="submit-result" hidden></div>
+  <p class="sample-note">Preview build: saved in this browser only. Server save, streaks &amp; badges come in P3.</p>
+</section>
+
+</main>
+
+<footer class="foot">
+  <p>Roz ka Akhbaar · edition No. {{ e.masthead.edition_no }} · made with code, crayons &amp; a little AI</p>
+  <p><a href="/">All editions</a> · <a href="#top">Back to top ↑</a></p>
+</footer>
+
+<canvas id="confetti" aria-hidden="true"></canvas>
+<script id="edition-data" type="application/json">{{ client_json|safe }}</script>
+<script src="/assets/js/edition.js" defer></script>
+</body>
+</html>

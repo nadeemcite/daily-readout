@@ -1,0 +1,182 @@
+"""Edition content schema. Models (P2) must emit JSON that validates against `Edition`."""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Score(Strict):
+    score: float
+    max: float
+
+
+class Masthead(Strict):
+    edition_no: int = Field(ge=1)
+    streak: int = Field(ge=0)
+    best_streak: int = Field(ge=0)
+    yesterday: Score | None = None
+    tagline: str
+    forecast: str
+    headline: str
+
+
+class WordWall(Strict):
+    word: str
+    part_of_speech: str
+    ipa: str
+    say_it: str
+    meaning: str
+    hinglish_hint: str
+    examples: list[str] = Field(min_length=2, max_length=2)
+    synonyms: list[str] = []
+    opposites: list[str] = []
+    illustration: Literal["magnifier", "sparkle", "rocket"] = "magnifier"
+    source: Literal["lafzi", "new"]
+    overdue_days: int = 0
+    sentence_prompt: str
+
+
+class TechWord(Strict):
+    term: str
+    expansion: str
+    one_liner: str
+    analogy: str
+    interview_line: str
+    animation: Literal["kv_cache"]
+    tokens: list[str] = Field(min_length=3, max_length=8)
+    facts: list[str] = []
+
+
+class DemoGrade(Strict):
+    score: int = Field(ge=1, le=5)
+    missed: list[str]
+    nice: str
+
+
+class Interview(Strict):
+    topic: str
+    difficulty: Literal["easy", "medium", "hard"]
+    question: str
+    hint: str
+    model_answer: list[str] = Field(min_length=2)
+    demo_grade: DemoGrade  # P1 only: stand-in until the grading API (P3)
+
+
+class ReadAloud(Strict):
+    title: str
+    kind: Literal["story", "news"]
+    text: str
+    tricky_words: list[str] = []
+    demo_stumbles: list[str] = []  # P1 only: stand-in until server STT (P3)
+
+    @model_validator(mode="after")
+    def _length(self) -> "ReadAloud":
+        n = len(self.text.split())
+        if not 150 <= n <= 200:
+            raise ValueError(f"read-aloud text must be 150-200 words, got {n}")
+        return self
+
+
+class WordSearchWord(Strict):
+    word: str
+    clue: str
+
+
+class MCQ(Strict):
+    type: Literal["mcq"] = "mcq"
+    q: str
+    options: list[str] = Field(min_length=3, max_length=4)
+    answer: int
+    why: str
+
+
+class FillBlank(Strict):
+    type: Literal["blank"] = "blank"
+    q: str  # contains "____"
+    answer: str
+    accept: list[str] = []
+    why: str
+
+
+class SpotWrong(Strict):
+    sentence: str
+    wrong: str
+    fix: str
+    why: str
+
+
+class Puzzle(Strict):
+    word_search: list[WordSearchWord] = Field(min_length=4, max_length=10)
+    grid_size: int = Field(default=11, ge=8, le=14)
+    quiz: list[MCQ | FillBlank] = Field(min_length=3, max_length=3)
+    spot_the_wrong_word: list[SpotWrong] = Field(min_length=1, max_length=3)
+
+
+class Line(Strict):
+    who: Literal["pixel", "zara"]
+    text: str
+
+
+class Panel(Strict):
+    scene: Literal["kitchen", "classroom", "park", "night", "lab"]
+    caption: str | None = None
+    lines: list[Line] = Field(min_length=1, max_length=2)
+    mood: dict[Literal["pixel", "zara"], Literal["happy", "proud", "worried", "shocked", "smug"]] = {}
+
+
+class Comic(Strict):
+    title: str
+    panels: list[Panel] = Field(min_length=3, max_length=3)
+
+
+class Flashback(Strict):
+    series_no: int
+    paper: str
+    authors: str
+    year: int
+    paragraph: str
+    link: str
+    fun_fact: str
+
+
+class WeekDay(Strict):
+    day: str
+    word: str
+    score: float
+    max: float
+    done: bool
+
+
+class Sunday(Strict):
+    cover_title: str
+    cover_blurb: str
+    mega_quiz: list[MCQ] = Field(min_length=3)
+    report: list[WeekDay] = Field(min_length=1, max_length=7)
+    teacher_note: str
+
+
+class Edition(Strict):
+    date: date
+    kind: Literal["regular", "lite", "sunday"] = "regular"
+    masthead: Masthead
+    word_wall: WordWall
+    tech_word: TechWord
+    interview: Interview
+    read_aloud: ReadAloud
+    puzzle: Puzzle
+    comic: Comic
+    flashback: Flashback
+    sunday: Sunday | None = None
+
+    @model_validator(mode="after")
+    def _sunday(self) -> "Edition":
+        if (self.kind == "sunday") != (self.sunday is not None):
+            raise ValueError("sunday block required iff kind == 'sunday'")
+        return self

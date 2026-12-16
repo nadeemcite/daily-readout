@@ -1,0 +1,252 @@
+{
+  "date": "2026-12-16",
+  "kind": "regular",
+  "masthead": {
+    "edition_no": 12,
+    "streak": 6,
+    "best_streak": 9,
+    "yesterday": {
+      "score": 17,
+      "max": 20
+    },
+    "tagline": "Words, tech & tales — fresh every evening",
+    "forecast": "100% chance of new words, with scattered puzzles",
+    "headline": "Octopus outsmarts jar, robot counts rice, and we finally get the KV cache"
+  },
+  "word_wall": {
+    "word": "meticulous",
+    "part_of_speech": "adjective",
+    "ipa": "/məˈtɪk.jə.ləs/",
+    "say_it": "muh-TIK-yuh-luhs",
+    "meaning": "Showing great attention to detail; very careful and precise.",
+    "hinglish_hint": "Har chhoti detail pe dhyaan dene wala — ekdum baareek kaam karne wala.",
+    "examples": [
+      "She kept meticulous notes of every experiment, so the bug was easy to trace.",
+      "A meticulous code review caught the off-by-one error before the release."
+    ],
+    "synonyms": [
+      "careful",
+      "thorough",
+      "precise"
+    ],
+    "opposites": [
+      "careless",
+      "sloppy"
+    ],
+    "illustration": "magnifier",
+    "source": "lafzi",
+    "overdue_days": 4,
+    "sentence_prompt": "Use “meticulous” in a sentence about your work, your code, or your day."
+  },
+  "tech_word": {
+    "term": "KV Cache",
+    "expansion": "Key–Value cache",
+    "one_liner": "While a transformer writes text one token at a time, it saves the keys and values it already computed for earlier tokens — so each new token only does the work for itself.",
+    "analogy": "Like keeping your rough work in the margin instead of re-solving the whole sum at every step.",
+    "interview_line": "“The KV cache trades memory for speed: we store past keys and values, so each decoding step attends over the cache instead of recomputing the whole prefix.”",
+    "animation": "kv_cache",
+    "tokens": [
+      "The",
+      "cat",
+      "sat",
+      "on",
+      "the",
+      "mat"
+    ],
+    "facts": [
+      "Cache size grows with layers × heads × sequence length.",
+      "Tricks like GQA and paged attention exist mostly to shrink or organise it."
+    ]
+  },
+  "interview": {
+    "topic": "RAG · Retrieval",
+    "difficulty": "medium",
+    "question": "Your RAG chatbot gives confident but wrong answers, even though the right document is in the index. How would you debug it?",
+    "hint": "Split the pipeline in two: is the right chunk actually retrieved? If yes, is the model actually using it?",
+    "model_answer": [
+      "Build a small labelled eval set (question → expected source chunk) so you can measure instead of guessing.",
+      "Check retrieval first: recall@k for the right chunk. If it is missing, look at chunking (answer split across chunks), the embedding model, query rewriting, and add hybrid search (BM25 + vectors) or a reranker.",
+      "If the chunk is retrieved but ignored: check its position in the context (lost-in-the-middle), context length, and prompt instructions to answer only from sources and cite them.",
+      "Add guardrails: ask the model to say “I don't know” when sources don't support an answer, and score faithfulness (answer ⇄ citations) automatically.",
+      "Monitor in production: log retrieved chunk IDs with each answer so bad answers can be traced back."
+    ],
+    "demo_grade": {
+      "score": 3,
+      "missed": [
+        "Measuring recall@k with a labelled eval set",
+        "Lost-in-the-middle / chunk position"
+      ],
+      "nice": "Good instinct to separate retrieval from generation."
+    }
+  },
+  "read_aloud": {
+    "title": "The Octopus Who Opened Jars",
+    "kind": "story",
+    "text": "At a small aquarium by the sea lived an octopus named Inky. Inky was not particularly big, but she was remarkably curious. Every morning the keepers dropped a closed glass jar into her tank, with a crab sealed inside. Most animals would simply stare at the jar. Inky did not. She wrapped three arms around the lid, held the glass with the others, and twisted. On the first day it took her almost an hour. By the end of the week she needed less than a minute. The keepers were amazed, so they made the puzzle harder. They put the jar inside a box, and the box inside a bag. Inky studied the problem quietly, one knot at a time, and solved it before lunch. Scientists say an octopus has around five hundred million neurons, and most of them live in its arms. In a way, each arm can think a little for itself. Perhaps that is the secret: Inky never panicked. She was patient, meticulous, and very, very determined.",
+    "tricky_words": [
+      "aquarium",
+      "particularly",
+      "remarkably",
+      "neurons",
+      "determined"
+    ],
+    "demo_stumbles": [
+      "particularly",
+      "neurons"
+    ]
+  },
+  "puzzle": {
+    "grid_size": 11,
+    "word_search": [
+      {
+        "word": "METICULOUS",
+        "clue": "Careful about every tiny detail"
+      },
+      {
+        "word": "CACHE",
+        "clue": "Saved work you can reuse"
+      },
+      {
+        "word": "TOKEN",
+        "clue": "A small piece of text a model reads"
+      },
+      {
+        "word": "OCTOPUS",
+        "clue": "Eight arms, opens jars"
+      },
+      {
+        "word": "PRUDENT",
+        "clue": "Wise and careful about the future"
+      },
+      {
+        "word": "CANDID",
+        "clue": "Honest and direct"
+      },
+      {
+        "word": "RERANK",
+        "clue": "Re-order search results with a better model"
+      },
+      {
+        "word": "EMBED",
+        "clue": "Turn words into vectors"
+      }
+    ],
+    "quiz": [
+      {
+        "type": "mcq",
+        "q": "Which word means “very careful and precise”?",
+        "options": [
+          "Reckless",
+          "Meticulous",
+          "Candid",
+          "Hasty"
+        ],
+        "answer": 1,
+        "why": "Meticulous = attention to every detail."
+      },
+      {
+        "type": "mcq",
+        "q": "What does a transformer's KV cache store?",
+        "options": [
+          "The final answers",
+          "Keys and values of earlier tokens",
+          "The training data",
+          "User passwords"
+        ],
+        "answer": 1,
+        "why": "Past keys/values are reused so new tokens don't recompute them."
+      },
+      {
+        "type": "blank",
+        "q": "The editor was so ____ that she even found a typo in the footnotes.",
+        "answer": "meticulous",
+        "accept": [
+          "meticulous"
+        ],
+        "why": "Finding a typo in the footnotes needs great attention to detail."
+      }
+    ],
+    "spot_the_wrong_word": [
+      {
+        "sentence": "The team was very prudent and spent the whole budget in the first week.",
+        "wrong": "prudent",
+        "fix": "reckless",
+        "why": "Prudent means careful with resources — the opposite of blowing the budget."
+      },
+      {
+        "sentence": "His meticulous handwriting was so messy that nobody could read the notes.",
+        "wrong": "meticulous",
+        "fix": "careless",
+        "why": "Meticulous work is neat and precise, not messy."
+      }
+    ]
+  },
+  "comic": {
+    "title": "Pixel Gets Meticulous",
+    "panels": [
+      {
+        "scene": "kitchen",
+        "caption": "6:00 PM",
+        "mood": {
+          "zara": "worried",
+          "pixel": "proud"
+        },
+        "lines": [
+          {
+            "who": "zara",
+            "text": "Pixel, why are you counting every grain of rice?"
+          },
+          {
+            "who": "pixel",
+            "text": "I am being METICULOUS!"
+          }
+        ]
+      },
+      {
+        "scene": "kitchen",
+        "caption": "11:00 PM",
+        "mood": {
+          "zara": "shocked",
+          "pixel": "worried"
+        },
+        "lines": [
+          {
+            "who": "zara",
+            "text": "Meticulous means careful with details… not slow!"
+          },
+          {
+            "who": "pixel",
+            "text": "Grain 4,812… 4,813…"
+          }
+        ]
+      },
+      {
+        "scene": "night",
+        "caption": "3:00 AM",
+        "mood": {
+          "zara": "smug",
+          "pixel": "happy"
+        },
+        "lines": [
+          {
+            "who": "pixel",
+            "text": "Done! Exactly 10,000 grains. Dinner is served!"
+          },
+          {
+            "who": "zara",
+            "text": "Pixel… it's 3 AM. Everyone ate hours ago."
+          }
+        ]
+      }
+    ]
+  },
+  "flashback": {
+    "series_no": 9,
+    "paper": "Attention Is All You Need",
+    "authors": "Vaswani, Shazeer, Parmar, Uszkoreit, Jones, Gomez, Kaiser & Polosukhin",
+    "year": 2017,
+    "paragraph": "In 2017, a team at Google threw away recurrence entirely and built a translation model out of nothing but attention. The Transformer let every word look at every other word in one parallel step, which made training dramatically faster on GPUs. Today's KV cache exists because of this design: attention needs the keys and values of all earlier tokens, so we keep them around instead of recomputing them. Almost every large language model you use today is a descendant of this eight-author, fifteen-page paper.",
+    "link": "https://arxiv.org/abs/1706.03762",
+    "fun_fact": "The title is a nod to the Beatles song “All You Need Is Love”."
+  }
+}

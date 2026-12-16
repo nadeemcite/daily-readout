@@ -1,0 +1,32 @@
+{
+  "extends": "2026-12-16",
+  "date": "2026-12-20",
+  "kind": "sunday",
+  "masthead": {
+    "edition_no": 16,
+    "streak": 10,
+    "best_streak": 10,
+    "yesterday": {"score": 19, "max": 20},
+    "headline": "Sunday Special: a brand-new best streak, a mega-quiz, and your weekly report card"
+  },
+  "sunday": {
+    "cover_title": "The Week of Careful Words",
+    "cover_blurb": "Six editions, six words, one octopus. Here's how your week went — then take the mega-quiz to lock in the words before they get away.",
+    "mega_quiz": [
+      {"type": "mcq", "q": "“Meticulous” is closest to…", "options": ["Careless", "Thorough", "Quick", "Loud"], "answer": 1, "why": "Meticulous = thorough, careful with details."},
+      {"type": "mcq", "q": "A “candid” review is…", "options": ["Honest and direct", "Secret", "Very long", "Fake"], "answer": 0, "why": "Candid means frank and honest."},
+      {"type": "mcq", "q": "Which is the most “prudent” plan?", "options": ["Spend it all today", "Save some for emergencies", "Borrow more", "Ignore the budget"], "answer": 1, "why": "Prudent means wise about the future."},
+      {"type": "mcq", "q": "“Ephemeral” things are…", "options": ["Permanent", "Short-lived", "Heavy", "Expensive"], "answer": 1, "why": "Ephemeral = lasting a very short time."},
+      {"type": "mcq", "q": "If you “mitigate” a risk you…", "options": ["Make it worse", "Reduce it", "Ignore it", "Celebrate it"], "answer": 1, "why": "Mitigate = make less severe."}
+    ],
+    "report": [
+      {"day": "Mon", "word": "candid", "score": 18, "max": 20, "done": true},
+      {"day": "Tue", "word": "prudent", "score": 15, "max": 20, "done": true},
+      {"day": "Wed", "word": "meticulous", "score": 17, "max": 20, "done": true},
+      {"day": "Thu", "word": "ephemeral", "score": 20, "max": 20, "done": true},
+      {"day": "Fri", "word": "mitigate", "score": 12, "max": 20, "done": true},
+      {"day": "Sat", "word": "resilient", "score": 19, "max": 20, "done": true}
+    ],
+    "teacher_note": "Super week! Interview answers are getting sharper — next week, try saying them out loud too."
+  }
+}

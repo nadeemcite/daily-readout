@@ -1,0 +1,50 @@
+{# Comic characters as SVG templates. mood: happy | proud | worried | shocked | smug #}
+{% macro eyes_mouth(mood, cx, cy, s) -%}
+  {% set l = cx - 9*s %}{% set r = cx + 9*s %}
+  {% if mood == 'proud' or mood == 'happy' %}
+    <path d="M{{l-4*s}} {{cy}} q{{4*s}} {{-5*s}} {{8*s}} 0 M{{r-4*s}} {{cy}} q{{4*s}} {{-5*s}} {{8*s}} 0" class="stroke" fill="none"/>
+  {% elif mood == 'shocked' %}
+    <circle cx="{{l}}" cy="{{cy}}" r="{{4.5*s}}" class="eye-w"/><circle cx="{{r}}" cy="{{cy}}" r="{{4.5*s}}" class="eye-w"/>
+    <circle cx="{{l}}" cy="{{cy}}" r="{{1.8*s}}" class="ink"/><circle cx="{{r}}" cy="{{cy}}" r="{{1.8*s}}" class="ink"/>
+  {% elif mood == 'smug' %}
+    <path d="M{{l-4*s}} {{cy}} h{{8*s}} M{{r-4*s}} {{cy}} h{{8*s}}" class="stroke"/>
+    <circle cx="{{l}}" cy="{{cy+2*s}}" r="{{2*s}}" class="ink"/><circle cx="{{r}}" cy="{{cy+2*s}}" r="{{2*s}}" class="ink"/>
+  {% else %}
+    <circle cx="{{l}}" cy="{{cy}}" r="{{2.6*s}}" class="ink"/><circle cx="{{r}}" cy="{{cy}}" r="{{2.6*s}}" class="ink"/>
+    <path d="M{{l-5*s}} {{cy-8*s}} l{{8*s}} {{3*s}} M{{r+5*s}} {{cy-8*s}} l{{-8*s}} {{3*s}}" class="stroke"/>
+  {% endif %}
+  {% set my = cy + 11*s %}
+  {% if mood == 'shocked' %}<ellipse cx="{{cx}}" cy="{{my+1*s}}" rx="{{3.5*s}}" ry="{{4.5*s}}" class="ink"/>
+  {% elif mood == 'worried' %}<path d="M{{cx-6*s}} {{my+2*s}} q{{6*s}} {{-5*s}} {{12*s}} 0" class="stroke" fill="none"/>
+  {% elif mood == 'smug' %}<path d="M{{cx-6*s}} {{my}} q{{8*s}} {{4*s}} {{12*s}} {{-3*s}}" class="stroke" fill="none"/>
+  {% else %}<path d="M{{cx-7*s}} {{my-2*s}} q{{7*s}} {{8*s}} {{14*s}} 0" class="stroke mouth" />{% endif %}
+{%- endmacro %}
+
+{% macro pixel(mood='happy') -%}
+<svg class="char char-pixel mood-{{mood}}" viewBox="0 0 120 150" aria-hidden="true">
+  <line x1="60" y1="8" x2="60" y2="26" class="stroke"/>
+  <circle cx="60" cy="8" r="6" class="antenna"/>
+  <rect x="22" y="24" width="76" height="58" rx="16" class="robot-head"/>
+  <rect x="32" y="34" width="56" height="38" rx="10" class="robot-face"/>
+  {{ eyes_mouth(mood, 60, 49, 1) }}
+  {% if mood == 'worried' %}<path d="M95 30 q6 8 0 12 q-6 -4 0 -12z" class="sweat"/>{% endif %}
+  <rect x="34" y="86" width="52" height="44" rx="12" class="robot-body"/>
+  <circle cx="60" cy="104" r="7" class="robot-light"/>
+  <path d="M34 98 q-16 4 -18 22 M86 98 q16 4 18 22" class="stroke arm"/>
+  <rect x="38" y="130" width="14" height="14" rx="4" class="robot-head"/><rect x="68" y="130" width="14" height="14" rx="4" class="robot-head"/>
+</svg>
+{%- endmacro %}
+
+{% macro zara(mood='happy') -%}
+<svg class="char char-zara mood-{{mood}}" viewBox="0 0 120 150" aria-hidden="true">
+  <circle cx="30" cy="22" r="14" class="hair"/><circle cx="90" cy="22" r="14" class="hair"/>
+  <circle cx="60" cy="54" r="34" class="hair"/>
+  <circle cx="60" cy="60" r="29" class="skin"/>
+  <path d="M31 52 q12 -26 58 -6 q-20 -4 -30 -10 q-10 8 -28 16z" class="hair"/>
+  <circle cx="44" cy="70" r="5" class="blush"/><circle cx="76" cy="70" r="5" class="blush"/>
+  {{ eyes_mouth(mood, 60, 60, 1) }}
+  {% if mood == 'worried' %}<path d="M92 44 q6 8 0 12 q-6 -4 0 -12z" class="sweat"/>{% endif %}
+  <path d="M36 150 l8 -52 q16 -8 32 0 l8 52z" class="dress"/>
+  <path d="M44 104 q-18 6 -20 26 M76 104 q18 6 20 26" class="stroke arm"/>
+</svg>
+{%- endmacro %}
