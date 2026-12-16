@@ -124,12 +124,12 @@ mark { background: linear-gradient(transparent 55%, var(--sun) 55%); color: inhe
 }
 .secnav ul {
   list-style: none; margin: 0 auto; padding: 8px 10px; display: flex; gap: 6px; overflow-x: auto; max-width: 1232px;
-  scrollbar-width: none; scroll-snap-type: x proximity;
+  scrollbar-width: none; position: relative;
 }
 .secnav ul::-webkit-scrollbar { display: none; }
 .secnav a {
   display: block; white-space: nowrap; text-decoration: none; font: 600 .9rem/1 var(--head);
-  padding: 8px 12px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, .25); scroll-snap-align: start;
+  padding: 8px 12px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, .25);
   transition: background .2s, color .2s;
 }
 .secnav a:hover { border-color: var(--sun); }

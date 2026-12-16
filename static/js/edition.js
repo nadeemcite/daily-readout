@@ -44,16 +44,39 @@
   }));
 
   /* ---------- nav highlight ---------- */
+  // One active tab, picked from scroll position (cards that share a row have the same top,
+  // so the first one wins instead of flickering). The tab strip only scrolls sideways and
+  // only when the active tab changes, so it never moves the page while the reader scrolls.
+  const navStrip = $(".secnav ul");
   const navLinks = $$(".secnav a");
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach((en) => {
-      if (!en.isIntersecting) return;
-      navLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === `#${en.target.id}`));
-      const act = $(".secnav a.active");
-      if (act) act.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  const navSections = navLinks.map((a) => document.getElementById(a.getAttribute("href").slice(1))).filter(Boolean);
+  let activeId = null, navTick = false;
+  function updateNav() {
+    navTick = false;
+    const probe = window.innerHeight * 0.4;
+    const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+    let cur = navSections[0], best = -Infinity;
+    for (const s of navSections) {
+      const top = s.getBoundingClientRect().top;
+      if (top <= probe && top > best) { best = top; cur = s; }
+    }
+    if (atBottom) cur = navSections[navSections.length - 1];
+    if (!cur || cur.id === activeId) return;
+    activeId = cur.id;
+    let act = null;
+    navLinks.forEach((a) => {
+      const on = a.getAttribute("href") === `#${activeId}`;
+      a.classList.toggle("active", on);
+      if (on) act = a;
     });
-  }, { rootMargin: "-45% 0px -50% 0px" });
-  $$("main > section[id]").forEach((s) => io.observe(s));
+    if (act && navStrip) {
+      const left = act.offsetLeft - (navStrip.clientWidth - act.offsetWidth) / 2;
+      navStrip.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
+    }
+  }
+  window.addEventListener("scroll", () => { if (!navTick) { navTick = true; requestAnimationFrame(updateNav); } }, { passive: true });
+  window.addEventListener("resize", updateNav);
+  updateNav();
 
   /* ---------- curiosity inbox (demo until P3 /api/wish) ---------- */
   const wishForm = $("#wish-form");
