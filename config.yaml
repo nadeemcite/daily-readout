@@ -1,0 +1,29 @@
+# Daily Readout configuration. NO secret values here: only secret *names*.
+timezone_schedule:
+  - {until: "2026-12-20", tz: "Asia/Bangkok"}
+  - {until: null, tz: "Asia/Kolkata"}
+
+site:
+  base_url: "https://read.devnadeem.com"
+  out_dir: "site"
+  preview_host: "127.0.0.1"
+  preview_port: 13400
+
+database:
+  # Used when the readout_db_url secret is not available (local dev).
+  fallback_url: "sqlite:///data/readout.sqlite3"
+
+models:
+  content: ["deepseek-v4.1-flash", "kimi-k3", "glm-5"]   # P2: pick via quality check
+  grading: "glm-5"
+
+# Secret resolution: env var first, then Google Secret Manager (latest version).
+# gcp_project itself comes from env READOUT_GCP_PROJECT (or GOOGLE_CLOUD_PROJECT).
+secrets:
+  ollama_api_key:   {env: READOUT_OLLAMA_API_KEY,   gsm: readout-ollama-api-key}
+  openai_api_key:   {env: READOUT_OPENAI_API_KEY,   gsm: readout-openai-api-key}
+  db_url:           {env: READOUT_DB_URL,           gsm: readout-db-url}
+  db_ca_cert:       {env: READOUT_DB_CA_CERT,       gsm: readout-db-ca-cert}
+  todoist_token:    {env: READOUT_TODOIST_TOKEN,    gsm: readout-todoist-token}
+  github_token:     {env: READOUT_GITHUB_TOKEN,     gsm: readout-github-token}
+  edition_token:    {env: READOUT_EDITION_TOKEN,    gsm: readout-edition-token}

@@ -5,3 +5,10 @@ node_modules/
 dist/
 build/
 .venv/
+data/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.log
+*.pid
+!.env.example
