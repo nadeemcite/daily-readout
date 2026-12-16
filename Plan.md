@@ -109,10 +109,7 @@ The code picks what goes into each edition, and the model only writes the conten
 
 ## Curiosity Inbox (Nadeem's "jaanna hai" backlog)
 Nadeem can save anything he read or wants to learn without it appearing that day.
-- **Ways to capture an item:**
-  - (a) A "Kuch naya jaanna hai?" box on every edition, which posts to `/api/wish`.
-  - (b) Telling Bob, who adds it.
-  - (c) Optionally, a Todoist task with the label `readout-wish`, which the generator imports and then completes.
+- **The only way to capture an item:** an optional "Kuch naya jaanna hai?" box on every edition, which posts to `/api/wish`. There is no Todoist integration for wishes, and none should be built.
 - **Storage.** A `wishes` table with these columns: text, source, added_at, priority (normal/high), status (queued/used), and used_in_edition.
 - **Scheduling.**
   - The picker never uses a wish on the day it is added. The earliest is the next edition.
