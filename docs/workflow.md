@@ -44,10 +44,12 @@ erDiagram
   items ||--o{ responses : answered_by
   words ||--o{ items : featured_in
   editions ||--o| streaks : counts_for
+  editions ||--o{ wishes : uses
   editions { int id PK; date edition_date; int edition_no; text kind; text status; json content }
   items { int id PK; int edition_id FK; text section; int position; text kind; int word_id FK; json payload; real max_score }
   responses { int id PK; int edition_id FK; int item_id FK; json answer; real score; text result; text feedback }
   words { int id PK; text word; text kind; int stage; int interval_days; date due_date; text last_result }
+  wishes { int id PK; text text; text source; ts added_at; text priority; text status; int used_in_edition FK }
   streaks { int id PK; date day; int completed; real score; int current_streak; int best_streak; json badges }
 ```
 
