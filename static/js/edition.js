@@ -166,18 +166,37 @@
       }
       $("#kv-naive").textContent = naive; $("#kv-cached").textContent = cached;
     }
+    const capDone = (n, c) => `Done! Without a cache: <b>${n}</b> K/V computations. With it: <b>${c}</b>. That's the speed-up. 🚀`;
+    const capStep = (i) => i === 1
+      ? `Token 1 “${esc(toks[0])}”: compute its key &amp; value, save them in the cache.`
+      : `Token ${i} “${esc(toks[i - 1])}”: compute only <b>its own</b> k,v — reuse ${i - 1} from the cache, then attend over all ${i}.`;
+    // Reserve the height of the tallest caption so the card never grows/shrinks mid-animation
+    // (that shifted everything below it and made the page jump while scrolling).
+    function fitCaption() {
+      const probe = cap.cloneNode(false);
+      probe.removeAttribute("id");
+      probe.style.cssText = `position:absolute;visibility:hidden;width:${cap.clientWidth}px;min-height:0;margin:0`;
+      cap.parentNode.appendChild(probe);
+      const all = [cap.textContent, "Press play ▶", capDone(toks.length * (toks.length + 1) / 2, toks.length)];
+      for (let i = 1; i <= toks.length; i++) all.push(capStep(i));
+      let h = 0;
+      for (const html of all) { probe.innerHTML = html; h = Math.max(h, probe.getBoundingClientRect().height); }
+      probe.remove();
+      cap.style.minHeight = `${Math.ceil(h)}px`;
+    }
+    fitCaption();
+    let fitTimer = 0;
+    window.addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitCaption, 150); });
+    if (document.fonts) document.fonts.ready.then(fitCaption);
     function tick() {
       if (step >= toks.length) {
-        cap.innerHTML = `Done! Without a cache: <b>${naive}</b> K/V computations. With it: <b>${cached}</b>. That's the speed-up. 🚀`;
+        cap.innerHTML = capDone(naive, cached);
         stop(); playBtn.textContent = "▶ Replay";
         if (!state.done.tech) { /* watching counts toward Got it, but doesn't auto-complete */ }
         return;
       }
       step++; naive += step; cached += 1;
-      const t = toks[step - 1];
-      cap.innerHTML = step === 1
-        ? `Token 1 “${esc(t)}”: compute its key &amp; value, save them in the cache.`
-        : `Token ${step} “${esc(t)}”: compute only <b>its own</b> k,v — reuse ${step - 1} from the cache, then attend over all ${step}.`;
+      cap.innerHTML = capStep(step);
       render();
     }
     function stop() { clearInterval(timer); timer = null; playBtn.textContent = "▶ Play"; }
