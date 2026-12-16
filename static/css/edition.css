@@ -47,7 +47,10 @@ h3 { font-size: 1.25rem; }
 p { margin: 0 0 .8em; }
 a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 button, input, textarea { font: inherit; color: inherit; }
-mark { background: linear-gradient(transparent 55%, var(--sun) 55%); color: inherit; font-weight: 800; padding: 0 .1em; }
+mark {
+  background: var(--sun); color: var(--ink); font-weight: 800; padding: .05em .28em; border-radius: 6px;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip { position: absolute; left: -999px; top: 8px; z-index: 50; background: var(--sun); padding: 8px 14px; border: var(--bw) solid var(--ink); border-radius: 12px; }
 .skip:focus { left: 8px; }
