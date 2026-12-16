@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -64,7 +65,14 @@ def _env() -> Environment:
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=select_autoescape(["html", "j2"]))
     env.filters["highlight"] = highlight
     env.filters["longdate"] = lambda d: d.strftime("%A, %-d %B %Y")
+    env.globals["asset"] = asset
     return env
+
+
+def asset(path: str) -> str:
+    """URL for a static asset with a content hash, so browsers/Cloudflare never serve a stale copy."""
+    digest = hashlib.sha256((STATIC / path).read_bytes()).hexdigest()[:10]
+    return f"/assets/{path}?v={digest}"
 
 
 def render_edition(ed: Edition, out_dir: Path) -> Path:

@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:ital,wght@0,400;0,600;0,800;1,400&family=Patrick+Hand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/edition.css">
+<link rel="stylesheet" href="{{ asset('css/edition.css') }}">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📰</text></svg>">
 </head>
 <body class="kind-{{ e.kind }}">
@@ -388,6 +388,6 @@
 
 <canvas id="confetti" aria-hidden="true"></canvas>
 <script id="edition-data" type="application/json">{{ client_json|safe }}</script>
-<script src="/assets/js/edition.js" defer></script>
+<script src="{{ asset('js/edition.js') }}" defer></script>
 </body>
 </html>

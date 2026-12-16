@@ -63,20 +63,26 @@
     if (atBottom) cur = navSections[navSections.length - 1];
     if (!cur || cur.id === activeId) return;
     activeId = cur.id;
-    let act = null;
-    navLinks.forEach((a) => {
-      const on = a.getAttribute("href") === `#${activeId}`;
-      a.classList.toggle("active", on);
-      if (on) act = a;
-    });
-    if (act && navStrip) {
-      const left = act.offsetLeft - (navStrip.clientWidth - act.offsetWidth) / 2;
-      navStrip.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
-    }
+    navLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === `#${activeId}`));
   }
-  window.addEventListener("scroll", () => { if (!navTick) { navTick = true; requestAnimationFrame(updateNav); } }, { passive: true });
+  // Slide the tab strip only once the reader has stopped scrolling, and only if the active tab
+  // is out of sight; moving it mid-scroll can interrupt momentum scrolling on phones.
+  let idleTimer = 0;
+  function revealActiveTab() {
+    const act = $(".secnav a.active");
+    if (!act || !navStrip) return;
+    const l = act.offsetLeft, r = l + act.offsetWidth;
+    if (l >= navStrip.scrollLeft && r <= navStrip.scrollLeft + navStrip.clientWidth) return;
+    navStrip.scrollLeft = Math.max(0, l - (navStrip.clientWidth - act.offsetWidth) / 2);
+  }
+  window.addEventListener("scroll", () => {
+    if (!navTick) { navTick = true; requestAnimationFrame(updateNav); }
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(revealActiveTab, 250);
+  }, { passive: true });
   window.addEventListener("resize", updateNav);
   updateNav();
+  revealActiveTab();
 
   /* ---------- curiosity inbox (demo until P3 /api/wish) ---------- */
   const wishForm = $("#wish-form");
