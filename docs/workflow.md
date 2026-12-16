@@ -60,7 +60,9 @@ Resolved by `readout/secrets.py`: env var (`READOUT_*`) first, then Google Secre
 values are never committed, logged or printed. `python -m readout secrets` shows only the source.
 
 ## Local dev
-- DB: SQLite at `data/readout.sqlite3` (gitignored) until the DigitalOcean `readout` DB exists.
-  Set `READOUT_DB_URL=postgresql://...?sslmode=verify-full&sslrootcert=...` to switch; the same
-  migrations render to Postgres types.
-- Preview: `python -m readout serve` → http://127.0.0.1:13400/
+- DB: DigitalOcean Postgres `readout` (sslmode=verify-full). `scripts/deploy_env.sh` builds the URL
+  from `digital_ocean_db_*` secrets, stores it as secret `readout_db_url`, writes the CA cert to
+  `~/.config/readout/do-ca.crt` (600) and a gitignored 600 `.env`. At runtime the app reads
+  `READOUT_DB_URL` (env/.env) or Secret Manager; with neither it falls back to SQLite `data/readout.sqlite3`.
+- Todoist token: secret `todist_api_key` (sic) → `READOUT_TODOIST_TOKEN`.
+- Preview: `python -m readout serve` → http://127.0.0.1:8410/

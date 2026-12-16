@@ -67,6 +67,38 @@ def connect(url: str | None = None) -> Any:
     return psycopg.connect(url)  # sslrootcert etc. go in the URL query string
 
 
+def _redact(text: str, url: str) -> str:
+    """Strip any credential fragments of `url` from an error message."""
+    from urllib.parse import unquote, urlsplit
+
+    parts = urlsplit(url)
+    for piece in {url, parts.password or "", unquote(parts.password or ""), parts.username or ""}:
+        if piece:
+            text = text.replace(piece, "***")
+    return text
+
+
+def check(url: str | None = None) -> tuple[bool, str]:
+    """Connect once and run a trivial query. Message never contains credentials."""
+    url = url or database_url()
+    d = dialect_of(url)
+    try:
+        conn = connect(url)
+        cur = conn.cursor()
+        if d == "postgres":
+            cur.execute("SELECT current_database(), split_part(version(), ' ', 2), "
+                        "(SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid())")
+            db, ver, ssl = cur.fetchone()
+            msg = f"postgres {ver}, database={db}, ssl={ssl}"
+        else:
+            cur.execute("SELECT sqlite_version()")
+            msg = f"sqlite {cur.fetchone()[0]} (local fallback)"
+        conn.close()
+        return True, msg
+    except Exception as exc:  # noqa: BLE001
+        return False, _redact(f"{type(exc).__name__}: {exc}", url)
+
+
 def migration_files() -> list[tuple[str, Path]]:
     files = sorted(MIGRATIONS_DIR.glob("[0-9][0-9][0-9][0-9]_*.sql"))
     return [(f.stem, f) for f in files]

@@ -7,10 +7,14 @@ config.yaml holds only env-var names and Secret Manager secret names.
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
 from dataclasses import dataclass
 from typing import Literal
 
-from .config import load_config
+from .config import load_config, load_dotenv
+
+load_dotenv()
 
 Source = Literal["env", "gsm", "missing"]
 
@@ -38,7 +42,11 @@ def refs() -> dict[str, SecretRef]:
 
 
 def gcp_project() -> str | None:
-    return os.environ.get("READOUT_GCP_PROJECT") or os.environ.get("GOOGLE_CLOUD_PROJECT")
+    return (
+        os.environ.get("READOUT_GCP_PROJECT")
+        or os.environ.get("GOOGLE_CLOUD_PROJECT")
+        or load_config().get("gcp_project")
+    )
 
 
 def _from_gsm(name: str) -> str | None:
@@ -48,7 +56,7 @@ def _from_gsm(name: str) -> str | None:
     try:
         from google.cloud import secretmanager  # type: ignore[import-not-found]
     except ImportError:
-        return None
+        return _from_gcloud_cli(name, project)
     client = secretmanager.SecretManagerServiceClient()
     path = f"projects/{project}/secrets/{name}/versions/latest"
     try:
@@ -56,6 +64,21 @@ def _from_gsm(name: str) -> str | None:
     except Exception:  # noqa: BLE001 - do not leak details; caller treats as missing
         return None
     return resp.payload.data.decode("utf-8")
+
+
+def _from_gcloud_cli(name: str, project: str) -> str | None:
+    """Fallback when the Python client isn't installed. Output is captured, never echoed."""
+    gcloud = shutil.which("gcloud")
+    if not gcloud:
+        return None
+    try:
+        r = subprocess.run(
+            [gcloud, "secrets", "versions", "access", "latest", f"--secret={name}", f"--project={project}"],
+            capture_output=True, text=True, timeout=30, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.rstrip("\n") if r.returncode == 0 and r.stdout else None
 
 
 def get_secret(key: str, *, required: bool = True, use_gsm: bool = True) -> SecretValue | None:

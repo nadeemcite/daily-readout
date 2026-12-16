@@ -13,3 +13,8 @@ __pycache__/
 *.pid
 !.env.example
 site/
+*.db
+*.crt
+*.pem
+*.key
+.env.tmp
