@@ -92,3 +92,30 @@ flowchart LR
 - **Content model.** Pick the best Ollama Cloud model on a small quality check, with deepseek-v4.1-flash, kimi-k3 or glm-5.x as candidates. It is configurable in `config.yaml`.
 - **Grading.** A cheap, fast model.
 - **Build agent.** t3 with Opus 5.5 builds it, supervised by Raghav, token-efficiently: one batched brief per phase and a short summary at the end of each phase.
+
+## Topic selection logic (added 17 Dec)
+The code picks what goes into each edition, and the model only writes the content for what was picked.
+- **English word.** The most overdue word in the spaced-repetition table, seeded from Lafzi's word bank. If no word is due, a new one. Puzzles also use 2–3 other due words.
+- **Tech word and interview question.**
+  - Follow the next topic in `topics.yaml`, a syllabus that includes RAG, agents, transformers, evals, fine-tuning and system design.
+  - Both items share that day's topic, and the DB prevents repeats.
+- **Read-aloud story.** Has a theme for each weekday:
+  - Mon: AI news. Tue: science. Wed: history. Thu: tech story. Fri: funny. Sat: travel or sports. Sun: special.
+  - It uses the day's English word.
+- **Paper flashback.** Goes through the 100 Research Papers series in order.
+- **Adaptation.**
+  - If an interview score is below 3, that topic comes back in 3–4 days.
+  - A word he gets wrong comes back the next day.
+
+## Curiosity Inbox (Nadeem's "jaanna hai" backlog)
+Nadeem can save anything he read or wants to learn without it appearing that day.
+- **Ways to capture an item:**
+  - (a) A "Kuch naya jaanna hai?" box on every edition, which posts to `/api/wish`.
+  - (b) Telling Bob, who adds it.
+  - (c) Optionally, a Todoist task with the label `readout-wish`, which the generator imports and then completes.
+- **Storage.** A `wishes` table with these columns: text, source, added_at, priority (normal/high), status (queued/used), and used_in_edition.
+- **Scheduling.**
+  - The picker never uses a wish on the day it is added. The earliest is the next edition.
+  - It uses at most 1 wish per edition and at least 1 every 3 days when the queue isn't empty. High priority goes first, then oldest first.
+  - The wish becomes the day's "Tumne poocha tha" feature, or replaces the Tech Word or the story theme when it fits.
+- **Visibility.** Every edition shows a "coming soon" count of queued wishes.
