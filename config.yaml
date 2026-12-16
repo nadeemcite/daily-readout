@@ -33,10 +33,10 @@ models:
 # scripts/deploy_env.sh builds readout_db_url and writes a chmod-600 .env (gitignored).
 gcp_project: "nadeem-personal"
 secrets:
-  ollama_api_key:   {env: READOUT_OLLAMA_API_KEY,   gsm: readout-ollama-api-key}
-  openai_api_key:   {env: READOUT_OPENAI_API_KEY,   gsm: readout-openai-api-key}
+  ollama_api_key:   {env: READOUT_OLLAMA_API_KEY,   gsm: ollama_api_key}
+  openai_api_key:   {env: READOUT_OPENAI_API_KEY,   gsm: openai_api_key}
   db_url:           {env: READOUT_DB_URL,           gsm: readout_db_url}
   db_ca_cert:       {env: READOUT_DB_CA_CERT,       gsm: digital-ocean-cred}
   todoist_token:    {env: READOUT_TODOIST_TOKEN,    gsm: todist_api_key}   # sic
   github_token:     {env: READOUT_GITHUB_TOKEN,     gsm: readout-github-token}
-  edition_token:    {env: READOUT_EDITION_TOKEN,    gsm: readout-edition-token}
+  edition_token:    {env: READOUT_EDITION_TOKEN,    gsm: readout_edition_token}

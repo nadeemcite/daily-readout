@@ -1,0 +1,106 @@
+# Tech Word + Interview Arena syllabus. The picker walks topics in order (wrapping around).
+# Each day: the next topic -> its first unused term (Tech Word) + its first unused angle (Interview).
+# The DB (items table) prevents repeats; a topic scored < 3 in the Arena comes back 3-4 days later.
+# animation: kv_cache has a dedicated animation; everything else uses the generic step-through (P4 adds more).
+topics:
+  - id: transformers
+    name: "Transformers"
+    terms:
+      - {term: "Self-Attention"}
+      - {term: "KV Cache", animation: kv_cache}
+      - {term: "Positional Encoding"}
+      - {term: "Multi-Head Attention"}
+      - {term: "Layer Normalization"}
+    angles:
+      - "explain self-attention to a product manager, then go one level deeper"
+      - "why is attention quadratic in sequence length, and what do people do about it"
+      - "what makes inference slow for long prompts and how to speed it up"
+      - "encoder-only vs decoder-only vs encoder-decoder: when to use which"
+  - id: rag
+    name: "RAG · Retrieval"
+    terms:
+      - {term: "Embedding"}
+      - {term: "Chunking"}
+      - {term: "Reranker"}
+      - {term: "Hybrid Search"}
+      - {term: "Vector Database"}
+    angles:
+      - "debug a RAG bot that gives confident wrong answers"
+      - "how to choose chunk size and overlap for a document corpus"
+      - "how to evaluate retrieval quality separately from generation quality"
+      - "when RAG is the wrong tool and fine-tuning or long context is better"
+  - id: agents
+    name: "Agents · Tool use"
+    terms:
+      - {term: "Tool Calling"}
+      - {term: "ReAct"}
+      - {term: "Agent Memory"}
+      - {term: "Guardrails"}
+      - {term: "Planner-Executor"}
+    angles:
+      - "design an agent that books meetings safely: tools, limits, failure modes"
+      - "an agent loops forever calling the same tool: how do you diagnose and prevent it"
+      - "single agent with tools vs multi-agent: trade-offs"
+      - "how to stop prompt injection from tool outputs"
+  - id: evals
+    name: "Evals"
+    terms:
+      - {term: "LLM-as-a-Judge"}
+      - {term: "Golden Dataset"}
+      - {term: "Hallucination Rate"}
+      - {term: "A/B Test"}
+      - {term: "Regression Suite"}
+    angles:
+      - "build an eval set for a customer-support bot from scratch"
+      - "how to trust an LLM judge: calibration and bias"
+      - "offline evals look great but users complain: what is going on"
+      - "which metrics to put on a dashboard for an LLM feature in production"
+  - id: finetuning
+    name: "Fine-tuning"
+    terms:
+      - {term: "LoRA"}
+      - {term: "Instruction Tuning"}
+      - {term: "Catastrophic Forgetting"}
+      - {term: "DPO"}
+      - {term: "Quantization"}
+    angles:
+      - "when to fine-tune vs prompt vs RAG, with a concrete example"
+      - "explain LoRA and why it is cheap"
+      - "your fine-tuned model got worse at general tasks: why and how to fix it"
+      - "how much data do you need to fine-tune, and how do you clean it"
+  - id: system_design
+    name: "LLM System Design"
+    terms:
+      - {term: "Semantic Cache"}
+      - {term: "Rate Limiting"}
+      - {term: "Model Router"}
+      - {term: "Streaming"}
+      - {term: "Fallback Model"}
+    angles:
+      - "design a call-center summary service for 10,000 calls a day"
+      - "cut LLM cost by half without hurting quality"
+      - "make an LLM feature reliable when the provider has outages"
+      - "design the logging and privacy story for an LLM app with customer data"
+  - id: tokens
+    name: "Tokens · Decoding"
+    terms:
+      - {term: "Tokenizer"}
+      - {term: "Temperature"}
+      - {term: "Top-p Sampling"}
+      - {term: "Context Window"}
+      - {term: "Beam Search"}
+    angles:
+      - "why does the model miscount letters in a word"
+      - "temperature 0 still gives different answers: why"
+      - "how to fit a 300-page document into a model with a small context window"
+  - id: prompting
+    name: "Prompting"
+    terms:
+      - {term: "Few-Shot Prompting"}
+      - {term: "Chain of Thought"}
+      - {term: "Structured Output"}
+      - {term: "System Prompt"}
+    angles:
+      - "get reliable JSON out of a model in production"
+      - "a prompt works in testing but fails on real user input: how to harden it"
+      - "when does chain-of-thought help and when does it hurt"

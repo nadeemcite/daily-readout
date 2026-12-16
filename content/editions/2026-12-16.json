@@ -242,12 +242,12 @@
     ]
   },
   "flashback": {
-    "series_no": 9,
+    "series_no": 20,
     "paper": "Attention Is All You Need",
     "authors": "Vaswani, Shazeer, Parmar, Uszkoreit, Jones, Gomez, Kaiser & Polosukhin",
     "year": 2017,
     "paragraph": "In 2017, a team at Google threw away recurrence entirely and built a translation model out of nothing but attention. The Transformer let every word look at every other word in one parallel step, which made training dramatically faster on GPUs. Today's KV cache exists because of this design: attention needs the keys and values of all earlier tokens, so we keep them around instead of recomputing them. Almost every large language model you use today is a descendant of this eight-author, fifteen-page paper.",
-    "link": "https://arxiv.org/abs/1706.03762",
+    "link": "https://github.com/nadeemcite/research-papers/tree/main/020_attention-is-all-you-need-transformer",
     "fun_fact": "The title is a nod to the Beatles song “All You Need Is Love”."
   },
   "curiosity": {

@@ -1,0 +1,702 @@
+[
+ {
+  "no": 1,
+  "folder": "001_word2vec-efficient-estimation-of-word",
+  "title": "Word2Vec — Efficient Estimation of Word Representations in Vector Space",
+  "year": 2013,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/001_word2vec-efficient-estimation-of-word"
+ },
+ {
+  "no": 2,
+  "folder": "002_dropout-improving-neural-networks-by-preventing",
+  "title": "Dropout — Improving Neural Networks by Preventing Co-adaptation of Feature Detectors",
+  "year": 2012,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/002_dropout-improving-neural-networks-by-preventing"
+ },
+ {
+  "no": 3,
+  "folder": "003_adam-a-method-for-stochastic",
+  "title": "Adam — A Method for Stochastic Optimization",
+  "year": 2014,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/003_adam-a-method-for-stochastic"
+ },
+ {
+  "no": 4,
+  "folder": "004_vggnet-very-deep-convolutional-networks",
+  "title": "VGGNet — Very Deep Convolutional Networks for Large-Scale Image Recognition",
+  "year": 2014,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/004_vggnet-very-deep-convolutional-networks"
+ },
+ {
+  "no": 5,
+  "folder": "005_googlenet-going-deeper-with-convolutions",
+  "title": "GoogLeNet — Going Deeper with Convolutions",
+  "year": 2014,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/005_googlenet-going-deeper-with-convolutions"
+ },
+ {
+  "no": 6,
+  "folder": "006_batch-normalization",
+  "title": "Batch Normalization",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/006_batch-normalization"
+ },
+ {
+  "no": 7,
+  "folder": "007_delving-deep-into-rectifiers",
+  "title": "Delving Deep into Rectifiers (He Initialization)",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/007_delving-deep-into-rectifiers"
+ },
+ {
+  "no": 8,
+  "folder": "008_resnet-deep-residual-learning-for-image",
+  "title": "ResNet — Deep Residual Learning for Image Recognition",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/008_resnet-deep-residual-learning-for-image"
+ },
+ {
+  "no": 9,
+  "folder": "009_highway-networks",
+  "title": "Highway Networks",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/009_highway-networks"
+ },
+ {
+  "no": 10,
+  "folder": "010_a-neural-algorithm-of-artistic-style",
+  "title": "A Neural Algorithm of Artistic Style (Neural Style Transfer)",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/010_a-neural-algorithm-of-artistic-style"
+ },
+ {
+  "no": 11,
+  "folder": "011_sequence-to-sequence-learning-with-neural-networks",
+  "title": "Sequence to Sequence Learning with Neural Networks",
+  "year": 2014,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/011_sequence-to-sequence-learning-with-neural-networks"
+ },
+ {
+  "no": 12,
+  "folder": "012_neural-machine-translation-by-jointly-learning",
+  "title": "Neural Machine Translation by Jointly Learning to Align and Translate",
+  "year": 2014,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/012_neural-machine-translation-by-jointly-learning"
+ },
+ {
+  "no": 13,
+  "folder": "013_learning-phrase-representations-using-rnn",
+  "title": "Learning Phrase Representations using RNN Encoder-Decoder (GRU)",
+  "year": 2014,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/013_learning-phrase-representations-using-rnn"
+ },
+ {
+  "no": 14,
+  "folder": "014_show-and-tell-neural-image-caption-generator",
+  "title": "Show and Tell: A Neural Image Caption Generator",
+  "year": 2014,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/014_show-and-tell-neural-image-caption-generator"
+ },
+ {
+  "no": 15,
+  "folder": "015_neural-turing-machines",
+  "title": "Neural Turing Machines",
+  "year": 2014,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/015_neural-turing-machines"
+ },
+ {
+  "no": 16,
+  "folder": "016_memory-networks",
+  "title": "Memory Networks",
+  "year": 2014,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/016_memory-networks"
+ },
+ {
+  "no": 17,
+  "folder": "017_end-to-end-memory-networks",
+  "title": "End-to-End Memory Networks",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/017_end-to-end-memory-networks"
+ },
+ {
+  "no": 18,
+  "folder": "018_pointer-networks",
+  "title": "Pointer Networks",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/018_pointer-networks"
+ },
+ {
+  "no": 19,
+  "folder": "019_convolutional-sequence-to-sequence-learning",
+  "title": "Convolutional Sequence to Sequence Learning",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/019_convolutional-sequence-to-sequence-learning"
+ },
+ {
+  "no": 20,
+  "folder": "020_attention-is-all-you-need-transformer",
+  "title": "Attention Is All You Need (Transformer)",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/020_attention-is-all-you-need-transformer"
+ },
+ {
+  "no": 21,
+  "folder": "021_auto-encoding-variational-bayes-vae",
+  "title": "Auto-Encoding Variational Bayes (VAE)",
+  "year": 2013,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/021_auto-encoding-variational-bayes-vae"
+ },
+ {
+  "no": 22,
+  "folder": "022_generative-adversarial-networks-gan",
+  "title": "Generative Adversarial Networks (GAN)",
+  "year": 2014,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/022_generative-adversarial-networks-gan"
+ },
+ {
+  "no": 23,
+  "folder": "023_dcgan-unsupervised-representation-learning",
+  "title": "DCGAN — Unsupervised Representation Learning with Deep Convolutional GANs",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/023_dcgan-unsupervised-representation-learning"
+ },
+ {
+  "no": 24,
+  "folder": "024_conditional-generative-adversarial-nets",
+  "title": "Conditional Generative Adversarial Nets",
+  "year": 2014,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/024_conditional-generative-adversarial-nets"
+ },
+ {
+  "no": 25,
+  "folder": "025_image-to-image-translation-with-conditional",
+  "title": "Image-to-Image Translation with Conditional Adversarial Networks (Pix2Pix)",
+  "year": 2016,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/025_image-to-image-translation-with-conditional"
+ },
+ {
+  "no": 26,
+  "folder": "026_cyclegan-unpaired-image-translation",
+  "title": "CycleGAN: Unpaired Image-to-Image Translation",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/026_cyclegan-unpaired-image-translation"
+ },
+ {
+  "no": 27,
+  "folder": "027_wasserstein-gan",
+  "title": "Wasserstein GAN",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/027_wasserstein-gan"
+ },
+ {
+  "no": 28,
+  "folder": "028_improved-training-wasserstein-gans-gp",
+  "title": "Improved Training of Wasserstein GANs (WGAN-GP)",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/028_improved-training-wasserstein-gans-gp"
+ },
+ {
+  "no": 29,
+  "folder": "029_progressive-growing-of-gans",
+  "title": "Progressive Growing of GANs for Improved Quality, Stability, and Variation",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/029_progressive-growing-of-gans"
+ },
+ {
+  "no": 30,
+  "folder": "030_style-based-generator-architecture-gans-stylegan",
+  "title": "A Style-Based Generator Architecture for GANs (StyleGAN)",
+  "year": 2018,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/030_style-based-generator-architecture-gans-stylegan"
+ },
+ {
+  "no": 31,
+  "folder": "031_faster-r-cnn-towards-real-time-object",
+  "title": "Faster R-CNN: Towards Real-Time Object Detection",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/031_faster-r-cnn-towards-real-time-object"
+ },
+ {
+  "no": 32,
+  "folder": "032_you-only-look-once-yolo",
+  "title": "You Only Look Once (YOLO)",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/032_you-only-look-once-yolo"
+ },
+ {
+  "no": 33,
+  "folder": "033_ssd-single-shot-multibox-detector",
+  "title": "SSD — Single Shot MultiBox Detector",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/033_ssd-single-shot-multibox-detector"
+ },
+ {
+  "no": 34,
+  "folder": "034_mask-r-cnn",
+  "title": "Mask R-CNN",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/034_mask-r-cnn"
+ },
+ {
+  "no": 35,
+  "folder": "035_u-net-biomedical-image-segmentation",
+  "title": "U-Net: Convolutional Networks for Biomedical Image Segmentation",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/035_u-net-biomedical-image-segmentation"
+ },
+ {
+  "no": 36,
+  "folder": "036_squeezenet",
+  "title": "SqueezeNet: AlexNet-level accuracy with 50× fewer parameters and <0.5MB model size",
+  "year": 2016,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/036_squeezenet"
+ },
+ {
+  "no": 37,
+  "folder": "037_densely-connected-convolutional-networks-densenet",
+  "title": "Densely Connected Convolutional Networks (DenseNet)",
+  "year": 2016,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/037_densely-connected-convolutional-networks-densenet"
+ },
+ {
+  "no": 38,
+  "folder": "038_mobilenets-efficient-cnns",
+  "title": "MobileNets: Efficient CNNs for Mobile Vision",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/038_mobilenets-efficient-cnns"
+ },
+ {
+  "no": 39,
+  "folder": "039_wide-residual-networks",
+  "title": "Wide Residual Networks",
+  "year": 2016,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/039_wide-residual-networks"
+ },
+ {
+  "no": 40,
+  "folder": "040_aggregated-residual-transformations-resnext",
+  "title": "Aggregated Residual Transformations for Deep Neural Networks (ResNeXt)",
+  "year": 2016,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/040_aggregated-residual-transformations-resnext"
+ },
+ {
+  "no": 41,
+  "folder": "041_dynamic-routing-between-capsules",
+  "title": "Dynamic Routing Between Capsules",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/041_dynamic-routing-between-capsules"
+ },
+ {
+  "no": 42,
+  "folder": "042_layer-normalization",
+  "title": "Layer Normalization",
+  "year": 2016,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/042_layer-normalization"
+ },
+ {
+  "no": 43,
+  "folder": "043_group-normalization",
+  "title": "Group Normalization",
+  "year": 2018,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/043_group-normalization"
+ },
+ {
+  "no": 44,
+  "folder": "044_rethinking-inception-architecture-label",
+  "title": "Rethinking the Inception Architecture (Label Smoothing)",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/044_rethinking-inception-architecture-label"
+ },
+ {
+  "no": 45,
+  "folder": "045_distilling-knowledge-in-a-neural-network",
+  "title": "Distilling the Knowledge in a Neural Network",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/045_distilling-knowledge-in-a-neural-network"
+ },
+ {
+  "no": 46,
+  "folder": "046_lottery-ticket-hypothesis",
+  "title": "The Lottery Ticket Hypothesis: Finding Sparse, Trainable Neural Networks",
+  "year": 2018,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/046_lottery-ticket-hypothesis"
+ },
+ {
+  "no": 47,
+  "folder": "047_neural-architecture-search-rl",
+  "title": "Neural Architecture Search with Reinforcement Learning",
+  "year": 2016,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/047_neural-architecture-search-rl"
+ },
+ {
+  "no": 48,
+  "folder": "048_efficientnet-rethinking-model-scaling",
+  "title": "EfficientNet: Rethinking Model Scaling for CNNs",
+  "year": 2019,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/048_efficientnet-rethinking-model-scaling"
+ },
+ {
+  "no": 49,
+  "folder": "049_xception-depthwise-separable-convolutions",
+  "title": "Xception: Deep Learning with Depthwise Separable Convolutions",
+  "year": 2016,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/049_xception-depthwise-separable-convolutions"
+ },
+ {
+  "no": 50,
+  "folder": "050_squeeze-and-excitation-networks",
+  "title": "Squeeze-and-Excitation Networks",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/050_squeeze-and-excitation-networks"
+ },
+ {
+  "no": 51,
+  "folder": "051_playing-atari-with-deep-reinforcement",
+  "title": "Playing Atari with Deep Reinforcement Learning (DQN)",
+  "year": 2013,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/051_playing-atari-with-deep-reinforcement"
+ },
+ {
+  "no": 52,
+  "folder": "052_double-dqn",
+  "title": "Deep Reinforcement Learning with Double Q-learning",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/052_double-dqn"
+ },
+ {
+  "no": 53,
+  "folder": "053_dueling-network-architectures-for-deep-rl",
+  "title": "Dueling Network Architectures for Deep RL",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/053_dueling-network-architectures-for-deep-rl"
+ },
+ {
+  "no": 54,
+  "folder": "054_prioritized-experience-replay",
+  "title": "Prioritized Experience Replay",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/054_prioritized-experience-replay"
+ },
+ {
+  "no": 55,
+  "folder": "055_asynchronous-methods-for-deep-rl",
+  "title": "Asynchronous Methods for Deep Reinforcement Learning (A3C)",
+  "year": 2016,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/055_asynchronous-methods-for-deep-rl"
+ },
+ {
+  "no": 56,
+  "folder": "056_trust-region-policy-optimization",
+  "title": "Trust Region Policy Optimization (TRPO)",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/056_trust-region-policy-optimization"
+ },
+ {
+  "no": 57,
+  "folder": "057_continuous-control-with-deep-rl-ddpg",
+  "title": "Continuous Control with Deep Reinforcement Learning (DDPG)",
+  "year": 2015,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/057_continuous-control-with-deep-rl-ddpg"
+ },
+ {
+  "no": 58,
+  "folder": "058_proximal-policy-optimization-algorithms-ppo",
+  "title": "Proximal Policy Optimization Algorithms (PPO)",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/058_proximal-policy-optimization-algorithms-ppo"
+ },
+ {
+  "no": 59,
+  "folder": "059_rainbow-combining-improvements-deep-rl",
+  "title": "Rainbow: Combining Improvements in Deep Reinforcement Learning",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/059_rainbow-combining-improvements-deep-rl"
+ },
+ {
+  "no": 60,
+  "folder": "060_soft-actor-critic-sac",
+  "title": "Soft Actor-Critic (SAC): Off-Policy Maximum Entropy Deep RL",
+  "year": 2018,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/060_soft-actor-critic-sac"
+ },
+ {
+  "no": 61,
+  "folder": "061_alphazero-mastering-chess-and-shogi-by",
+  "title": "AlphaZero — Mastering Chess and Shogi by Self-Play",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/061_alphazero-mastering-chess-and-shogi-by"
+ },
+ {
+  "no": 62,
+  "folder": "062_world-models",
+  "title": "World Models",
+  "year": 2018,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/062_world-models"
+ },
+ {
+  "no": 63,
+  "folder": "063_deep-rl-from-human-preferences",
+  "title": "Deep Reinforcement Learning from Human Preferences",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/063_deep-rl-from-human-preferences"
+ },
+ {
+  "no": 64,
+  "folder": "064_neural-ordinary-differential-equations",
+  "title": "Neural Ordinary Differential Equations",
+  "year": 2018,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/064_neural-ordinary-differential-equations"
+ },
+ {
+  "no": 65,
+  "folder": "065_node2vec-scalable-feature-learning-networks",
+  "title": "node2vec: Scalable Feature Learning for Networks",
+  "year": 2016,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/065_node2vec-scalable-feature-learning-networks"
+ },
+ {
+  "no": 66,
+  "folder": "066_deepwalk-online-learning-of-social-rep",
+  "title": "DeepWalk: Online Learning of Social Representations",
+  "year": 2014,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/066_deepwalk-online-learning-of-social-rep"
+ },
+ {
+  "no": 67,
+  "folder": "067_semi-supervised-classification-graph-convolutional-networks",
+  "title": "Semi-Supervised Classification with Graph Convolutional Networks (GCN)",
+  "year": 2016,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/067_semi-supervised-classification-graph-convolutional-networks"
+ },
+ {
+  "no": 68,
+  "folder": "068_graph-attention-networks-gat",
+  "title": "Graph Attention Networks (GAT)",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/068_graph-attention-networks-gat"
+ },
+ {
+  "no": 69,
+  "folder": "069_representation-learning-with-contrastive-predictive",
+  "title": "Representation Learning with Contrastive Predictive Coding",
+  "year": 2018,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/069_representation-learning-with-contrastive-predictive"
+ },
+ {
+  "no": 70,
+  "folder": "070_simclr-contrastive-learning",
+  "title": "SimCLR — A Simple Framework for Contrastive Learning of Visual Representations",
+  "year": 2020,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/070_simclr-contrastive-learning"
+ },
+ {
+  "no": 71,
+  "folder": "071_momentum-contrast-unsupervised-visual",
+  "title": "Momentum Contrast for Unsupervised Visual Representation Learning (MoCo)",
+  "year": 2019,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/071_momentum-contrast-unsupervised-visual"
+ },
+ {
+  "no": 72,
+  "folder": "072_bootstrap-your-own-latent-byol",
+  "title": "Bootstrap Your Own Latent (BYOL) — Self-Supervised Learning Without Negative Pairs",
+  "year": 2020,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/072_bootstrap-your-own-latent-byol"
+ },
+ {
+  "no": 73,
+  "folder": "073_deep-contextualized-word-representations-elmo",
+  "title": "Deep Contextualized Word Representations (ELMo)",
+  "year": 2018,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/073_deep-contextualized-word-representations-elmo"
+ },
+ {
+  "no": 74,
+  "folder": "074_bert-pre-training-deep-bidirectional-transformers",
+  "title": "BERT: Pre-training of Deep Bidirectional Transformers",
+  "year": 2018,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/074_bert-pre-training-deep-bidirectional-transformers"
+ },
+ {
+  "no": 75,
+  "folder": "075_xlnet-permutation-language-model",
+  "title": "XLNet: Generalized Autoregressive Pretraining",
+  "year": 2019,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/075_xlnet-permutation-language-model"
+ },
+ {
+  "no": 76,
+  "folder": "076_roberta-robustly-optimized-bert-pretraining",
+  "title": "RoBERTa: A Robustly Optimized BERT Pretraining Approach",
+  "year": 2019,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/076_roberta-robustly-optimized-bert-pretraining"
+ },
+ {
+  "no": 77,
+  "folder": "077_albert-lite-bert",
+  "title": "ALBERT: A Lite BERT for Self-supervised Learning",
+  "year": 2019,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/077_albert-lite-bert"
+ },
+ {
+  "no": 78,
+  "folder": "078_distilbert-distilled-version-of-bert",
+  "title": "DistilBERT: A Distilled Version of BERT",
+  "year": 2019,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/078_distilbert-distilled-version-of-bert"
+ },
+ {
+  "no": 79,
+  "folder": "079_exploring-limits-transfer-learning-text-to-text",
+  "title": "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer (T5)",
+  "year": 2019,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/079_exploring-limits-transfer-learning-text-to-text"
+ },
+ {
+  "no": 80,
+  "folder": "080_language-models-few-shot-learners-gpt3",
+  "title": "Language Models are Few-Shot Learners (GPT-3)",
+  "year": 2020,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/080_language-models-few-shot-learners-gpt3"
+ },
+ {
+  "no": 81,
+  "folder": "081_image-worth-16x16-words-vision-transformer",
+  "title": "An Image is Worth 16x16 Words (Vision Transformer)",
+  "year": 2020,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/081_image-worth-16x16-words-vision-transformer"
+ },
+ {
+  "no": 82,
+  "folder": "082_learning-transferable-visual-models-clip",
+  "title": "Learning Transferable Visual Models From Natural Language Supervision (CLIP)",
+  "year": 2021,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/082_learning-transferable-visual-models-clip"
+ },
+ {
+  "no": 83,
+  "folder": "083_zero-shot-text-to-image-generation-dall-e",
+  "title": "Zero-Shot Text-to-Image Generation (DALL-E)",
+  "year": 2021,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/083_zero-shot-text-to-image-generation-dall-e"
+ },
+ {
+  "no": 84,
+  "folder": "084_denoising-diffusion-probabilistic-models",
+  "title": "Denoising Diffusion Probabilistic Models (DDPM)",
+  "year": 2020,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/084_denoising-diffusion-probabilistic-models"
+ },
+ {
+  "no": 85,
+  "folder": "085_denoising-diffusion-implicit-models",
+  "title": "Denoising Diffusion Implicit Models (DDIM)",
+  "year": 2020,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/085_denoising-diffusion-implicit-models"
+ },
+ {
+  "no": 86,
+  "folder": "086_high-resolution-latent-diffusion",
+  "title": "High-Resolution Image Synthesis with Latent Diffusion Models (Stable Diffusion)",
+  "year": 2021,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/086_high-resolution-latent-diffusion"
+ },
+ {
+  "no": 87,
+  "folder": "087_sparsely-gated-mixture-of-experts",
+  "title": "Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/087_sparsely-gated-mixture-of-experts"
+ },
+ {
+  "no": 88,
+  "folder": "088_switch-transformer",
+  "title": "Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity",
+  "year": 2021,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/088_switch-transformer"
+ },
+ {
+  "no": 89,
+  "folder": "089_wavenet-a-generative-model-for-raw-audio",
+  "title": "WaveNet: A Generative Model for Raw Audio",
+  "year": 2016,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/089_wavenet-a-generative-model-for-raw-audio"
+ },
+ {
+  "no": 90,
+  "folder": "090_tacotron-end-to-end-speech-synthesis",
+  "title": "Tacotron: Towards End-to-End Speech Synthesis",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/090_tacotron-end-to-end-speech-synthesis"
+ },
+ {
+  "no": 91,
+  "folder": "091_neural-collaborative-filtering",
+  "title": "Neural Collaborative Filtering",
+  "year": 2017,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/091_neural-collaborative-filtering"
+ },
+ {
+  "no": 92,
+  "folder": "092_wide-deep-learning-recommender-systems",
+  "title": "Wide & Deep Learning for Recommender Systems",
+  "year": 2016,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/092_wide-deep-learning-recommender-systems"
+ },
+ {
+  "no": 93,
+  "folder": "093_deep-learning-recommendation-model-dlrm",
+  "title": "Deep Learning Recommendation Model (DLRM)",
+  "year": 2019,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/093_deep-learning-recommendation-model-dlrm"
+ },
+ {
+  "no": 94,
+  "folder": "094_deep-speech-scaling-up-end-to-end-speech",
+  "title": "Deep Speech: Scaling up End-to-End Speech Recognition",
+  "year": 2014,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/094_deep-speech-scaling-up-end-to-end-speech"
+ },
+ {
+  "no": 95,
+  "folder": "095_lora-low-rank-adaptation",
+  "title": "LoRA: Low-Rank Adaptation of Large Language Models",
+  "year": 2021,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/095_lora-low-rank-adaptation"
+ },
+ {
+  "no": 96,
+  "folder": "096_instructgpt-human-feedback",
+  "title": "Training Language Models to Follow Instructions with Human Feedback (InstructGPT)",
+  "year": 2022,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/096_instructgpt-human-feedback"
+ },
+ {
+  "no": 97,
+  "folder": "097_chinchilla-compute-optimal-scaling-laws",
+  "title": "Training Compute-Optimal Large Language Models (Chinchilla)",
+  "year": 2022,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/097_chinchilla-compute-optimal-scaling-laws"
+ },
+ {
+  "no": 98,
+  "folder": "098_retrieval-augmented-generation-rag",
+  "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks (RAG)",
+  "year": 2020,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/098_retrieval-augmented-generation-rag"
+ },
+ {
+  "no": 99,
+  "folder": "099_flashattention-fast-memory-efficient-exact-attention",
+  "title": "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness",
+  "year": 2022,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/099_flashattention-fast-memory-efficient-exact-attention"
+ },
+ {
+  "no": 100,
+  "folder": "100_mamba-linear-time-sequence-modeling-selective",
+  "title": "Mamba: Linear-Time Sequence Modeling with Selective State Spaces",
+  "year": 2023,
+  "link": "https://github.com/nadeemcite/research-papers/tree/main/100_mamba-linear-time-sequence-modeling-selective"
+ }
+]

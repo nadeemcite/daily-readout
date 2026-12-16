@@ -45,15 +45,30 @@ class WordWall(Strict):
     sentence_prompt: str
 
 
+class TechStep(Strict):
+    label: str = Field(max_length=24)
+    caption: str = Field(max_length=160)
+
+
 class TechWord(Strict):
     term: str
     expansion: str
     one_liner: str
     analogy: str
     interview_line: str
-    animation: Literal["kv_cache"]
-    tokens: list[str] = Field(min_length=3, max_length=8)
+    # kv_cache: dedicated animation (uses `tokens`); steps: generic step-through (uses `steps`). P4 adds more.
+    animation: Literal["kv_cache", "steps"]
+    tokens: list[str] = Field(default=[], max_length=8)
+    steps: list[TechStep] = Field(default=[], max_length=6)
     facts: list[str] = []
+
+    @model_validator(mode="after")
+    def _anim(self) -> "TechWord":
+        if self.animation == "kv_cache" and len(self.tokens) < 3:
+            raise ValueError("kv_cache animation needs 3-8 tokens")
+        if self.animation == "steps" and len(self.steps) < 3:
+            raise ValueError("steps animation needs 3-6 steps")
+        return self
 
 
 class DemoGrade(Strict):
@@ -68,7 +83,7 @@ class Interview(Strict):
     question: str
     hint: str
     model_answer: list[str] = Field(min_length=2)
-    demo_grade: DemoGrade  # P1 only: stand-in until the grading API (P3)
+    demo_grade: DemoGrade | None = None  # P1 samples only: stand-in until the grading API (P3)
 
 
 class ReadAloud(Strict):
@@ -158,9 +173,26 @@ class Flashback(Strict):
 
 
 class CuriosityInbox(Strict):
-    """'Kuch naya jaanna hai?' box. Wishes are saved via POST /api/wish (P3); count is filled by the generator (P2)."""
+    """'Kuch naya jaanna hai?' box. Wishes are saved via POST /api/wish; the generator fills the count."""
 
     queued: int = Field(default=0, ge=0)
+
+
+class Asked(Strict):
+    """'Tumne poocha tha': a wish from the Curiosity Inbox answered in this edition.
+    placement=feature -> its own card; tech_word / story -> it replaced that section's topic/theme."""
+
+    wish: str
+    placement: Literal["feature", "tech_word", "story"]
+    title: str | None = None
+    paragraphs: list[str] = Field(default=[], max_length=3)
+    fun_fact: str | None = None
+
+    @model_validator(mode="after")
+    def _feature(self) -> "Asked":
+        if self.placement == "feature" and (not self.title or len(self.paragraphs) < 2):
+            raise ValueError("a feature wish needs a title and 2-3 paragraphs")
+        return self
 
 
 class WeekDay(Strict):
@@ -184,12 +216,14 @@ class Edition(Strict):
     kind: Literal["regular", "lite", "sunday"] = "regular"
     masthead: Masthead
     word_wall: WordWall
-    tech_word: TechWord
-    interview: Interview
-    read_aloud: ReadAloud
+    # A "lite" edition (fallback when the model fails) may leave these out.
+    tech_word: TechWord | None = None
+    interview: Interview | None = None
+    read_aloud: ReadAloud | None = None
     puzzle: Puzzle
-    comic: Comic
+    comic: Comic | None = None
     flashback: Flashback
+    asked: Asked | None = None
     curiosity: CuriosityInbox = CuriosityInbox()
     sunday: Sunday | None = None
 
@@ -197,4 +231,8 @@ class Edition(Strict):
     def _sunday(self) -> "Edition":
         if (self.kind == "sunday") != (self.sunday is not None):
             raise ValueError("sunday block required iff kind == 'sunday'")
+        if self.kind != "lite":
+            missing = [k for k in ("tech_word", "interview", "read_aloud", "comic") if getattr(self, k) is None]
+            if missing:
+                raise ValueError(f"{', '.join(missing)} required unless kind == 'lite'")
         return self
