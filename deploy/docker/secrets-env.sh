@@ -26,7 +26,10 @@ mkdir -p "$(dirname "$out")"
 tmp="$(mktemp "$out.XXXXXX")"
 trap 'rm -f "$tmp"' EXIT
 
-from_dotenv() { [ -f "$dotenv" ] && grep -E "^$1=" "$dotenv" | tail -1 | cut -d= -f2- || true; }
+from_dotenv() {  # KEY=value, KEY='value' or KEY="value" (quotes removed)
+  [ -f "$dotenv" ] || return 0
+  grep -E "^$1=" "$dotenv" | tail -1 | cut -d= -f2- | sed -E "s/^'(.*)'\$/\1/; s/^\"(.*)\"\$/\1/" || true
+}
 
 for pair in "${map[@]}"; do
   name="${pair%%=*}"; gsm="${pair#*=}"
