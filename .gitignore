@@ -18,3 +18,8 @@ site/
 *.pem
 *.key
 .env.tmp
+
+# generated editions draw on the personal word bank: keep out of git (samples stay)
+content/editions/*
+!content/editions/2026-12-16.json
+!content/editions/2026-12-20.json
