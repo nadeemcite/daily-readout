@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .scenes import ANIMATIONS, COMIC_ACTIONS, COMIC_PROPS, COMIC_SCENES, MOTIFS, SCENES_3D
 from .speech import check_spoken, sentences, spoken
 
 
@@ -39,7 +40,7 @@ class WordWall(Strict):
     examples: list[str] = Field(min_length=2, max_length=2)
     synonyms: list[str] = []
     opposites: list[str] = []
-    illustration: Literal["magnifier", "sparkle", "rocket"] = "magnifier"
+    illustration: Literal[MOTIFS] = "magnifier"  # animated SVG motif (P4), see scenes.MOTIFS
     source: Literal["lafzi", "new"]
     overdue_days: int = 0
     sentence_prompt: str
@@ -56,8 +57,9 @@ class TechWord(Strict):
     one_liner: str
     analogy: str
     interview_line: str
-    # kv_cache: dedicated animation (uses `tokens`); steps: generic step-through (uses `steps`). P4 adds more.
-    animation: Literal["kv_cache", "steps"]
+    # kv_cache: DOM animation (uses `tokens`); steps: generic step-through (uses `steps`);
+    # SCENES_3D: three.js scenes (P4) that use `tokens` as object labels and `steps` as the 15-30 s timeline.
+    animation: Literal[ANIMATIONS]
     tokens: list[str] = Field(default=[], max_length=8)
     steps: list[TechStep] = Field(default=[], max_length=6)
     facts: list[str] = []
@@ -66,8 +68,13 @@ class TechWord(Strict):
     def _anim(self) -> "TechWord":
         if self.animation == "kv_cache" and len(self.tokens) < 3:
             raise ValueError("kv_cache animation needs 3-8 tokens")
-        if self.animation == "steps" and len(self.steps) < 3:
-            raise ValueError("steps animation needs 3-6 steps")
+        if self.animation in SCENES_3D:
+            if len(self.tokens) < 3:
+                raise ValueError(f"{self.animation} scene needs 3-8 labels in tokens")
+            if any(not t.strip() or len(t) > 18 for t in self.tokens):
+                raise ValueError("scene labels must be 1-18 characters")
+        if self.animation != "kv_cache" and len(self.steps) < 3:
+            raise ValueError(f"{self.animation} animation needs 3-6 steps")
         return self
 
 
@@ -151,10 +158,23 @@ class Line(Strict):
 
 
 class Panel(Strict):
-    scene: Literal["kitchen", "classroom", "park", "night", "lab"]
+    scene: Literal[COMIC_SCENES]
     caption: str | None = None
     lines: list[Line] = Field(min_length=1, max_length=2)
     mood: dict[Literal["pixel", "zara"], Literal["happy", "proud", "worried", "shocked", "smug"]] = {}
+    # P4 (optional, so older scripts still validate): an SVG prop, a sound effect and what the actor does.
+    prop: Literal[COMIC_PROPS] | None = None
+    sfx: str | None = Field(default=None, max_length=14)
+    action: Literal[COMIC_ACTIONS] = "talk"
+    actor: Literal["pixel", "zara"] | None = None  # who does the action (default: the first speaker)
+
+    @model_validator(mode="after")
+    def _actor(self) -> "Panel":
+        if self.actor is None:
+            self.actor = self.lines[0].who
+        if self.sfx is not None:
+            self.sfx = self.sfx.strip() or None
+        return self
 
 
 class Comic(Strict):

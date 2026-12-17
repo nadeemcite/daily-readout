@@ -15,11 +15,11 @@ import json
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import Any, Callable, TypeVar
+from typing import Any, Callable, Literal, TypeVar
 
 from pydantic import BaseModel, Field, ValidationError
 
-from . import llm, picker
+from . import llm, picker, scenes
 from .config import load_config
 from .picker import Picks, WordPick, is_puzzle_word
 from .puzzles import PuzzleWord, build_puzzle, uses_word
@@ -28,7 +28,6 @@ from .schema import Comic, Edition, Strict
 from .store import Store
 
 TAGLINE = "Words, tech & tales — fresh every evening"
-ILLUSTRATIONS = ("magnifier", "sparkle", "rocket")
 T = TypeVar("T", bound=BaseModel)
 
 
@@ -48,6 +47,7 @@ class WordDraft(Strict):
     synonyms: list[str] = Field(default=[], max_length=4)
     opposites: list[str] = Field(default=[], max_length=3)
     sentence_prompt: str = Field(description="a fun prompt asking him to write his own sentence with the word")
+    illustration: Literal[scenes.MOTIFS] | None = Field(default=None, description="animated art motif that fits the meaning")
 
 
 class StepDraft(Strict):
@@ -61,7 +61,7 @@ class TechDraft(Strict):
     analogy: str
     interview_line: str
     steps: list[StepDraft] = Field(min_length=3, max_length=6)
-    tokens: list[str] = Field(default=[], max_length=7, description="only for KV Cache: 4-7 short example tokens")
+    tokens: list[str] = Field(default=[], max_length=8, description="labels for the animation scene (see prompt)")
     facts: list[str] = Field(default=[], max_length=3)
 
 
@@ -144,16 +144,21 @@ def writer_prompt(p: Picks) -> str:
     tech_subject = (f'the concept he asked about: "{wish.text}"' if wish and wish.placement == "tech_word"
                     else f'"{t.term}" (topic: {t.name})')
     theme = f'his question: "{wish.text}"' if wish and wish.placement == "story" else p.theme
-    kv = t.term == "KV Cache" and not (wish and wish.placement == "tech_word")
+    anim = tech_animation(p)
+    labels = (f" tokens = {scenes.SCENE_LABELS[anim]} (3-8 labels, each at most 16 characters); they label the "
+              f"objects in a 3D '{anim}' animation, so they must fit {tech_subject}." if scenes.needs_labels(anim)
+              else " tokens = [].")
+    motifs = "; ".join(f"{k} ({v})" for k, v in scenes.MOTIF_HINTS.items())
     lines = [
         f"Edition date: {p.day:%A, %-d %B %Y}.",
         "",
-        f"word: {word_part} Two example sentences that use the word; synonyms/opposites only if natural.",
+        f"word: {word_part} Two example sentences that use the word; synonyms/opposites only if natural. "
+        f"illustration = the animated art motif that best fits the meaning, one of: {motifs}.",
         "",
         f"tech: Tech Word = {tech_subject}. expansion = full name or a 3-6 word subtitle. one_liner = what it is "
         "in one or two sentences. analogy = an everyday analogy. interview_line = one quotable sentence he "
         "could say in an interview. steps = 3-6 steps of a tiny step-by-step animation that explains how it "
-        "works (label <= 3 words, caption <= 20 words)." + (" tokens = 4-7 short tokens of an example sentence." if kv else " tokens = []."),
+        "works (label <= 3 words, caption <= 20 words); each step is about five seconds of animation." + labels,
         "",
         f"interview: one AI-engineer interview question on the topic '{t.name}', angle: {t.angle}. "
         f"{'Keep it approachable (this topic is coming back for practice). ' if t.revisit else ''}"
@@ -167,8 +172,10 @@ def writer_prompt(p: Picks) -> str:
         "",
         "comic: a 3-panel strip with two characters, Pixel (a curious robot, who='pixel') and Zara (a smart girl, "
         "who='zara'); 1-2 short lines per panel; the word of the day appears in the dialogue and the last panel "
-        "has a punchline. scene is one of kitchen, classroom, park, night, lab. mood values: happy, proud, "
-        "worried, shocked, smug.",
+        "has a punchline. scene is one of " + ", ".join(scenes.COMIC_SCENES) + ". mood values: happy, proud, "
+        "worried, shocked, smug. Per panel also: prop = one of " + ", ".join(scenes.COMIC_PROPS) + " or null; "
+        "sfx = a short sound effect like 'BOING!' (max 12 characters) or null, at most two panels; action = one of "
+        + ", ".join(scenes.COMIC_ACTIONS) + "; actor = who does the action ('pixel' or 'zara').",
         "",
         f'flashback: paper #{p.paper.no} of his "100 Research Papers That Changed AI" series: '
         f'"{p.paper.title}" ({p.paper.year}). authors = the real author list (shorten with "et al." if more than four). '
@@ -300,8 +307,15 @@ def _short_error(e: Exception) -> str:
 
 
 # ---------------------------------------------------------------- assembling
-def _illustration(word: str) -> str:
-    return ILLUSTRATIONS[int(hashlib.sha1(word.encode()).hexdigest(), 16) % len(ILLUSTRATIONS)]
+def labels_ok(tokens: list[str]) -> bool:
+    return 3 <= len(tokens) <= 8 and all(0 < len(t.strip()) <= 18 for t in tokens)
+
+
+def tech_animation(p: Picks) -> str:
+    """The Tech Word animation is chosen in code: the topic's scene, or a keyword match for a wish."""
+    if p.wish and p.wish.placement == "tech_word":
+        return scenes.scene_for(p.wish.text)
+    return p.topic.animation if p.topic.animation in scenes.ANIMATIONS else "steps"
 
 
 def _masthead(p: Picks, headline: str, forecast: str) -> dict[str, Any]:
@@ -358,13 +372,15 @@ def assemble(p: Picks, w: WriterOut, clues: CluesOut) -> Edition:
     word = p.word.word if p.word else w.word.word.strip()
     wd = w.word.model_dump()
     wd.update(word=word, source=p.word.source if p.word else "new", overdue_days=p.word.overdue_days if p.word else 0,
-              illustration=_illustration(word))
-    kv = p.topic.term == "KV Cache" and len(w.tech.tokens) >= 3 and not (p.wish and p.wish.placement == "tech_word")
+              illustration=w.word.illustration or scenes.motif_for(word, w.word.meaning))
+    anim = tech_animation(p)
+    if scenes.needs_labels(anim) and not labels_ok(w.tech.tokens):
+        anim = "steps"  # never lose an edition over animation labels: fall back to the generic step-through
     term = p.wish.text if p.wish and p.wish.placement == "tech_word" else p.topic.term
     tech = {
         "term": _title_term(term), "expansion": w.tech.expansion, "one_liner": w.tech.one_liner,
         "analogy": w.tech.analogy, "interview_line": w.tech.interview_line,
-        "animation": "kv_cache" if kv else "steps", "tokens": w.tech.tokens if kv else [],
+        "animation": anim, "tokens": [t.strip() for t in w.tech.tokens] if scenes.needs_labels(anim) else [],
         "steps": [s.model_dump() for s in w.tech.steps], "facts": w.tech.facts,
     }
     story = w.story.model_dump()
@@ -436,7 +452,7 @@ def lite_edition(st: Store, p: Picks, reason: str) -> Edition:
         "word_wall": {
             "word": main.word, "part_of_speech": "word", "ipa": "", "say_it": main.word,
             "meaning": _clean_meaning(main.meaning) or mpw.meaning, "hinglish_hint": "Apne word bank se: isko aaj ek baar zaroor use karo.",
-            "examples": [mpw.sentence_a, ex2], "illustration": _illustration(main.word), "source": main.source,
+            "examples": [mpw.sentence_a, ex2], "illustration": scenes.motif_for(main.word, main.meaning or ""), "source": main.source,
             "overdue_days": main.overdue_days, "sentence_prompt": f"Write one sentence about your day using “{main.word}”.",
         },
         "puzzle": puzzle,

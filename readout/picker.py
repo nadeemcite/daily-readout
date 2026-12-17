@@ -19,7 +19,7 @@ from typing import Any
 
 import yaml
 
-from . import ROOT, papers
+from . import ROOT, papers, scenes
 from .config import local_tz
 from .store import Store, as_date, as_json, as_utc
 
@@ -206,8 +206,15 @@ def pick_topic(st: Store, day: date, topics: list[dict[str, Any]] | None = None)
     terms = [t["term"] for t in topic["terms"]]
     term = first_unused(terms, [(x["edition_date"], x["payload"].get("term")) for x in tech])
     angle = first_unused(topic["angles"], [(x["edition_date"], x["payload"].get("angle")) for x in iv])
-    anim = next((t.get("animation", "steps") for t in topic["terms"] if t["term"] == term), "steps")
+    anim = animation_for(topic, term)
     return TopicPick(topic["id"], topic["name"], term, anim, angle, revisit=bool(revisit))
+
+
+def animation_for(topic: dict[str, Any], term: str) -> str:
+    """Term `animation:` > topic `scene:` > keyword match on the term > generic step-through."""
+    t = next((t for t in topic["terms"] if t["term"] == term), {})
+    anim = t.get("animation") or topic.get("scene") or scenes.scene_for(term)
+    return anim if anim in scenes.ANIMATIONS else "steps"
 
 
 # ---------------------------------------------------------------- paper, theme

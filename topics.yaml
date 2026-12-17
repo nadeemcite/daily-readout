@@ -1,16 +1,19 @@
 # Tech Word + Interview Arena syllabus. The picker walks topics in order (wrapping around).
 # Each day: the next topic -> its first unused term (Tech Word) + its first unused angle (Interview).
 # The DB (items table) prevents repeats; a topic scored < 3 in the Arena comes back 3-4 days later.
-# animation: kv_cache has a dedicated animation; everything else uses the generic step-through (P4 adds more).
+# Animation (P4): a term's `animation:` wins, else the topic's `scene:`, else a keyword match on the term,
+# else the generic step-through. Scenes: kv_cache (DOM), steps (generic), and the three.js scenes
+# attention, vectors, chunks, agent_loop, layers, pipeline, sampling (see readout/scenes.py).
 topics:
   - id: transformers
     name: "Transformers"
+    scene: attention
     terms:
       - {term: "Self-Attention"}
       - {term: "KV Cache", animation: kv_cache}
       - {term: "Positional Encoding"}
       - {term: "Multi-Head Attention"}
-      - {term: "Layer Normalization"}
+      - {term: "Layer Normalization", animation: layers}
     angles:
       - "explain self-attention to a product manager, then go one level deeper"
       - "why is attention quadratic in sequence length, and what do people do about it"
@@ -18,10 +21,11 @@ topics:
       - "encoder-only vs decoder-only vs encoder-decoder: when to use which"
   - id: rag
     name: "RAG · Retrieval"
+    scene: vectors
     terms:
       - {term: "Embedding"}
-      - {term: "Chunking"}
-      - {term: "Reranker"}
+      - {term: "Chunking", animation: chunks}
+      - {term: "Reranker", animation: chunks}
       - {term: "Hybrid Search"}
       - {term: "Vector Database"}
     angles:
@@ -31,11 +35,12 @@ topics:
       - "when RAG is the wrong tool and fine-tuning or long context is better"
   - id: agents
     name: "Agents · Tool use"
+    scene: agent_loop
     terms:
       - {term: "Tool Calling"}
       - {term: "ReAct"}
       - {term: "Agent Memory"}
-      - {term: "Guardrails"}
+      - {term: "Guardrails", animation: pipeline}
       - {term: "Planner-Executor"}
     angles:
       - "design an agent that books meetings safely: tools, limits, failure modes"
@@ -44,6 +49,7 @@ topics:
       - "how to stop prompt injection from tool outputs"
   - id: evals
     name: "Evals"
+    scene: pipeline
     terms:
       - {term: "LLM-as-a-Judge"}
       - {term: "Golden Dataset"}
@@ -57,6 +63,7 @@ topics:
       - "which metrics to put on a dashboard for an LLM feature in production"
   - id: finetuning
     name: "Fine-tuning"
+    scene: layers
     terms:
       - {term: "LoRA"}
       - {term: "Instruction Tuning"}
@@ -70,8 +77,9 @@ topics:
       - "how much data do you need to fine-tune, and how do you clean it"
   - id: system_design
     name: "LLM System Design"
+    scene: pipeline
     terms:
-      - {term: "Semantic Cache"}
+      - {term: "Semantic Cache", animation: vectors}
       - {term: "Rate Limiting"}
       - {term: "Model Router"}
       - {term: "Streaming"}
@@ -83,11 +91,12 @@ topics:
       - "design the logging and privacy story for an LLM app with customer data"
   - id: tokens
     name: "Tokens · Decoding"
+    scene: sampling
     terms:
-      - {term: "Tokenizer"}
+      - {term: "Tokenizer", animation: chunks}
       - {term: "Temperature"}
       - {term: "Top-p Sampling"}
-      - {term: "Context Window"}
+      - {term: "Context Window", animation: chunks}
       - {term: "Beam Search"}
     angles:
       - "why does the model miscount letters in a word"
@@ -95,9 +104,10 @@ topics:
       - "how to fit a 300-page document into a model with a small context window"
   - id: prompting
     name: "Prompting"
+    scene: pipeline
     terms:
-      - {term: "Few-Shot Prompting"}
-      - {term: "Chain of Thought"}
+      - {term: "Few-Shot Prompting", animation: chunks}
+      - {term: "Chain of Thought", animation: steps}
       - {term: "Structured Output"}
       - {term: "System Prompt"}
     angles:

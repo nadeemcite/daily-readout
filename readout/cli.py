@@ -35,6 +35,9 @@ def main(argv: list[str] | None = None) -> int:
     lk.add_argument("--date", help="YYYY-MM-DD (default: today)")
     lk.add_argument("--with-token", action="store_true",
                     help="include ?t=<token> (writes to stdout only; do not paste it into logs)")
+    an = sub.add_parser("animate", help="P4: add animation fields to an existing edition (one model call), then render")
+    an.add_argument("--date", help="YYYY-MM-DD (default: today)")
+    an.add_argument("--no-render", action="store_true")
     u = sub.add_parser("usage", help="LLM tokens + cost for a date")
     u.add_argument("--date")
     a = p.parse_args(argv)
@@ -100,6 +103,19 @@ def main(argv: list[str] | None = None) -> int:
         return _edition_token()
     elif a.cmd == "link":
         return _link(a)
+    elif a.cmd == "animate":
+        from .animate import animate
+        from .render import render_all
+
+        day = _day(a.date)
+        ed, u = animate(day)
+        t = ed.tech_word
+        print(f"animate {day}: art {ed.word_wall.illustration}, tech {t.animation if t else '-'}"
+              f"{' ' + str(len(t.tokens)) + ' labels' if t and t.tokens else ''}, "
+              f"comic {[p.action for p in ed.comic.panels] if ed.comic else '-'}")
+        print(f"  llm today: {u['calls']} calls, ${u['cost_usd']:.4f}")
+        if not a.no_render:
+            render_all()
     elif a.cmd == "usage":
         from . import llm
         from .store import Store

@@ -260,7 +260,7 @@ def test_generate_full_edition_persists_everything(st):
     assert ed.kind == "regular" and r.model == "deepseek-v4.1-flash" and len(fake.calls) == 2
     assert ed.word_wall.word == "quorum" and ed.word_wall.source == "lafzi"
     assert ed.asked and ed.asked.placement == "feature" and ed.curiosity.queued == 0
-    assert ed.flashback.series_no == 1 and ed.tech_word.animation == "steps"
+    assert ed.flashback.series_no == 1 and ed.tech_word.animation == "attention"  # P4: topic scene
     assert st.val("SELECT status FROM wishes WHERE id = ?", (wid,)) == "used"
     sections = {r["section"] for r in st.all("SELECT section FROM items")}
     assert {"word_wall", "puzzle", "flashback", "tech_word", "interview", "read_aloud", "comic"} <= sections
