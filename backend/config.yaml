@@ -96,7 +96,7 @@ automation:
   window_minutes: 45          # accept a late timer start up to 21:44 local (catch-up: 22:30-23:14)
   catchup_at: "22:30"         # same-night catch-up, only if that date's run did not complete
   fire_utc: ["14:00", "15:30", "17:00"]
-  repo: "."                   # git repo the public files are committed to
+  repo: ".."                  # git repo root (the parent of backend/) that public/ is committed to
   remote: origin
   branch: main
   public_dir: public          # ONLY public-safe derived files live here (no word-bank words, no answers)

@@ -540,5 +540,16 @@ def auth_logout():
     return resp
 
 
+@app.get("/api/me")
+def api_me(request: Request) -> JSONResponse:
+    email = signed_in(request)
+    return JSONResponse({"ok": True, "email": email}, headers={"Cache-Control": "no-store"})
+
+
+from .api import router as api_router  # noqa: E402 - JSON API for the Next.js frontend
+
+app.include_router(api_router)
+
+# Legacy: the pre-rendered static site (until the Next.js frontend takes over at cutover).
 SITE.mkdir(parents=True, exist_ok=True)
 app.mount("/", StaticFiles(directory=SITE, html=True), name="site")

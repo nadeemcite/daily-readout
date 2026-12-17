@@ -75,10 +75,10 @@ def test_slot_main_and_catchup_across_the_switch(now, want):
 
 
 def test_timer_unit_matches_config():
-    timer = (ROOT / "deploy/systemd/readout-daily.timer").read_text()
+    timer = (ROOT.parent / "deploy/systemd/readout-daily.timer").read_text()
     assert re.findall(r"OnCalendar=\*-\*-\* (\d\d:\d\d):00 UTC", timer) == schedule.settings()["fire_utc"]
     assert "Persistent=false" in timer
-    svc = (ROOT / "deploy/systemd/readout-daily.service").read_text()
+    svc = (ROOT.parent / "deploy/systemd/readout-daily.service").read_text()
     assert "-m readout daily" in svc and "Type=oneshot" in svc and "no-verify" not in svc
 
 
