@@ -32,3 +32,13 @@ its tests and checks must pass before the next phase starts.
 3. **Next.js frontend:** every section rebuilt with the same look and behaviour, plus login and profile pages. Gate: build passes; real-browser test of each section on phone and desktop with two users.
 4. **Docker:** ARM images (backend with ffmpeg + ptts), compose, health checks, volumes, nightly job container. Gate: the full stack runs on a test port and passes the browser test; the nightly job dry-run works.
 5. **Cutover:** Docker on :8410, old units stopped (rollback documented), live checks through read.devnadeem.com, docs updated, branch merged into main. Gate: live site healthy, owner history intact, nightly dry-run OK.
+
+## Phase notes
+- **P1 done:** `backend/` + JSON API (`/api/editions`, `/api/editions/{date}`, `/media/...`).
+- **P2 done:** migration `0006_users` (users, user_id on responses/streaks/words/word_reviews/wishes,
+  `user_usage`), owner backfill on every migrate (`users.ensure_owner`). Open sign-up is
+  `auth.open_signup` (env `READOUT_OPEN_SIGNUP=0` brings back the allowlist). Caps are in
+  `users.daily_caps`. The spend alarm (`users.spend_alert_usd`) writes a Bob alert once a day. The
+  edition payload drops the owner's masthead numbers and Sunday report; `/api/state` returns the
+  signed-in user's own `streak` and `week`. Tests now default to a private SQLite DB (never the real one).
+  Migration verified on a pg_dump copy of the real DB (Postgres 18): counts unchanged, 0 rows without an owner.

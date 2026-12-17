@@ -163,19 +163,29 @@ class Ctx:
     ed: Edition
     edition_id: int | None
     st: Store | None
+    user_id: int | None = None  # whose answers (None only when there is no DB)
+    is_owner: bool = True  # owner-only side effects: Lafzi spaced repetition, public score commit
 
 
-def load_ctx(st: Store | None, day: date, samples_dir: Path | None = None) -> Ctx:
+def load_ctx(st: Store | None, day: date, samples_dir: Path | None = None, user: dict[str, Any] | None = None) -> Ctx:
+    """`user` = {"id", "is_owner"}; None means the owner (CLI, scripts, the daily job)."""
+    uid, owner = None, True
     if st is not None:
+        if user is None:
+            from .users import owner_id
+
+            uid = owner_id(st)
+        else:
+            uid, owner = int(user["id"]), bool(user.get("is_owner"))
         row = st.one("SELECT id, content, status FROM editions WHERE edition_date = ?", (day.isoformat(),))
         if row:
-            return Ctx(Edition.model_validate(as_json(row["content"])), int(row["id"]), st)
+            return Ctx(Edition.model_validate(as_json(row["content"])), int(row["id"]), st, uid, owner)
     from .render import CONTENT_DIR, load_edition
 
     path = (samples_dir or CONTENT_DIR) / f"{day.isoformat()}.json"
     if not path.is_file():
         raise ScoreError("no edition for that date", 404)
-    return Ctx(load_edition(path), None, st)
+    return Ctx(load_edition(path), None, st, uid, owner)
 
 
 def item_id(c: Ctx, key: str) -> int:
@@ -198,7 +208,8 @@ def stored(c: Ctx) -> dict[str, dict[str, Any]]:
     by_pos = {(s, p): k for k, (s, p, _) in ITEMS.items()}
     rows = c.st.all(
         "SELECT i.section, i.position, r.answer, r.score, r.max_score, r.result, r.feedback, r.grader_model "
-        "FROM responses r JOIN items i ON i.id = r.item_id WHERE r.edition_id = ?", (c.edition_id,))
+        "FROM responses r JOIN items i ON i.id = r.item_id WHERE r.edition_id = ? AND r.user_id = ?",
+        (c.edition_id, c.user_id))
     out = {}
     for r in rows:
         k = by_pos.get((r["section"], int(r["position"])))
@@ -217,12 +228,13 @@ def save(c: Ctx, key: str, answer: dict[str, Any], score: float | None, max_scor
     jp = c.st.json_param()
     fb = json.dumps(feedback, ensure_ascii=False) if feedback is not None else None
     params = (json.dumps(answer, ensure_ascii=False), score, max_score, result, fb, grader)
-    if c.st.one("SELECT id FROM responses WHERE item_id = ?", (iid,)):
+    if c.st.one("SELECT id FROM responses WHERE item_id = ? AND user_id = ?", (iid, c.user_id)):
         c.st.run(f"UPDATE responses SET answer = {jp}, score = ?, max_score = ?, result = ?, feedback = ?, "
-                 "grader_model = ?, updated_at = CURRENT_TIMESTAMP WHERE item_id = ?", (*params, iid))
+                 "grader_model = ?, updated_at = CURRENT_TIMESTAMP WHERE item_id = ? AND user_id = ?",
+                 (*params, iid, c.user_id))
     else:
-        c.st.run(f"INSERT INTO responses (edition_id, item_id, answer, score, max_score, result, feedback, grader_model) "
-                 f"VALUES (?, ?, {jp}, ?, ?, ?, ?, ?)", (c.edition_id, iid, *params))
+        c.st.run(f"INSERT INTO responses (edition_id, item_id, user_id, answer, score, max_score, result, feedback, "
+                 f"grader_model) VALUES (?, ?, ?, {jp}, ?, ?, ?, ?, ?)", (c.edition_id, iid, c.user_id, *params))
     c.st.commit()
 
 
@@ -254,18 +266,22 @@ def record(c: Ctx, key: str, raw: dict[str, Any]) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------- streaks, badges, submit
-def _row_streak(st: Store, day: date) -> dict[str, Any] | None:
-    return st.one("SELECT * FROM streaks WHERE day = ?", (day.isoformat(),))
+def _row_streak(st: Store, day: date, uid: int | None) -> dict[str, Any] | None:
+    return st.one("SELECT * FROM streaks WHERE day = ? AND user_id = ?", (day.isoformat(), uid))
 
 
-def streak_now(st: Store | None, day: date) -> dict[str, Any]:
+def streak_now(st: Store | None, day: date, uid: int | None = None) -> dict[str, Any]:
     """Live masthead numbers for the edition dated `day`: current/best streak and yesterday's score."""
     if st is None:
         return {"current": None, "best": None, "yesterday": None}
     from .picker import streak_info
 
-    cur, best, yesterday = streak_info(st, day)
-    row = _row_streak(st, day)
+    if uid is None:
+        from .users import owner_id
+
+        uid = owner_id(st)
+    cur, best, yesterday = streak_info(st, day, uid)
+    row = _row_streak(st, day, uid)
     if row and int(row["completed"]):
         cur, best = int(row["current_streak"]), max(best, int(row["best_streak"]))
     return {"current": cur, "best": best, "yesterday": yesterday}
@@ -333,18 +349,19 @@ def submit(c: Ctx, *, hook: Any = None) -> dict[str, Any]:
         return summary
 
     st = c.st
-    prev_row = _row_streak(st, day)
+    uid = c.user_id
+    prev_row = _row_streak(st, day, uid)
     first = not (prev_row and int(prev_row["completed"]))
     prev_ed = st.val("SELECT MAX(edition_date) FROM editions WHERE edition_date < ?", (day.isoformat(),))
-    prev = _row_streak(st, as_date(prev_ed)) if prev_ed else None
+    prev = _row_streak(st, as_date(prev_ed), uid) if prev_ed else None
     current = (int(prev["current_streak"]) + 1) if prev and int(prev["completed"]) else 1
-    best = max(current, int(st.val("SELECT COALESCE(MAX(best_streak), 0) FROM streaks WHERE day <> ?",
-                                   (day.isoformat(),)) or 0))
+    best = max(current, int(st.val("SELECT COALESCE(MAX(best_streak), 0) FROM streaks WHERE day <> ? AND user_id = ?",
+                                   (day.isoformat(), uid)) or 0))
     badges = badges_for(points, mx, answers, current, pct)
     summary.update(streak=current, best_streak=best, badges=badges, stored=True)
 
     sr: dict[str, int] = {"correct": 0, "close": 0, "missed": 0}
-    if first:  # spaced repetition once per edition (re-submitting only refreshes the score)
+    if first and c.is_owner:  # spaced repetition once per edition, owner's word bank only
         from .wordbank import record_result
 
         for w, r in word_results(c, got).items():
@@ -362,14 +379,15 @@ def submit(c: Ctx, *, hook: Any = None) -> dict[str, Any]:
     if prev_row:
         st.run(f"UPDATE streaks SET edition_id = ?, completed = 1, score = ?, max_score = ?, current_streak = ?, "
                f"best_streak = ?, badges = {jp}, summary = {jp}, completed_at = COALESCE(completed_at, CURRENT_TIMESTAMP) "
-               "WHERE day = ?", (*params, day.isoformat()))
+               "WHERE day = ? AND user_id = ?", (*params, day.isoformat(), uid))
     else:
         st.run(f"INSERT INTO streaks (edition_id, completed, score, max_score, current_streak, best_streak, badges, "
-               f"summary, day, completed_at) VALUES (?, 1, ?, ?, ?, ?, {jp}, {jp}, ?, CURRENT_TIMESTAMP)",
-               (*params, day.isoformat()))
+               f"summary, day, user_id, completed_at) VALUES (?, 1, ?, ?, ?, ?, {jp}, {jp}, ?, ?, CURRENT_TIMESTAMP)",
+               (*params, day.isoformat(), uid))
     st.commit()
     save(c, "submit", summary, total, max_total)
-    (hook or commit3_hook)(summary)
+    if c.is_owner:  # the public score history is the owner's only
+        (hook or commit3_hook)(summary)
     return summary
 
 

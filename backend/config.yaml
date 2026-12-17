@@ -67,9 +67,16 @@ grading:
 # else derived from the client secret), HttpOnly, Secure, SameSite=Lax, 180 days, expiry checked server-side.
 auth:
   enforce: true
+  open_signup: true           # any verified Google account (env READOUT_OPEN_SIGNUP=0 -> allowlist only)
   cookie_name: "readout_auth"
   cookie_days: 180
   public_base_url: "https://read.devnadeem.com"
+
+# Multi-user (restructure Phase 2). The owner (env READOUT_OWNER_EMAIL) is uncapped and keeps the
+# owner-only features (wishes, Lafzi word bank, Todoist, public score commits).
+users:
+  daily_caps: {read: 3, grade: 10, speak: 50}   # per non-owner user per day
+  spend_alert_usd: 2.0        # alert Bob once a day when today's model spend passes this
 
 # Secret resolution: env var first, then Google Secret Manager (latest version).
 # Project: env READOUT_GCP_PROJECT / GOOGLE_CLOUD_PROJECT, else gcp_project below.

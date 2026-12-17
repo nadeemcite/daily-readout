@@ -48,15 +48,19 @@ def settings() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------- the week
-def week(st: Store, day: date) -> list[dict[str, Any]]:
-    """Mon..Sat before this Sunday: word, meaning, tech term, score."""
+def week(st: Store, day: date, uid: int | None = None) -> list[dict[str, Any]]:
+    """Mon..Sat before this Sunday: word, meaning, tech term, and user `uid`'s score (default: the owner)."""
+    if uid is None:
+        from .users import owner_id
+
+        uid = owner_id(st)
     start = day - timedelta(days=6)
     eds = {as_date(r["edition_date"]): r for r in st.all(
         "SELECT edition_date, content FROM editions WHERE edition_date >= ? AND edition_date < ? ORDER BY edition_date",
         (start.isoformat(), day.isoformat()))}
     scores = {as_date(r["day"]): r for r in st.all(
-        "SELECT day, completed, score, max_score FROM streaks WHERE day >= ? AND day < ?",
-        (start.isoformat(), day.isoformat()))}
+        "SELECT day, completed, score, max_score FROM streaks WHERE day >= ? AND day < ? AND user_id = ?",
+        (start.isoformat(), day.isoformat(), uid))}
     out = []
     for i in range(6):
         d = start + timedelta(days=i)
@@ -107,7 +111,8 @@ def prompt(wk: list[dict[str, Any]], words: list[tuple[str, str]]) -> str:
     done = sum(1 for x in wk if x["done"])
     lines = "\n".join(f'- "{w}": {m}' for w, m in words)
     return (f"It is Sunday. Write the weekly special for a cheerful personal English newspaper.\n"
-            f"He finished {done} of {len(wk)} editions this week.\n"
+            f"There were {len(wk)} editions this week. Every reader gets this same page, so never mention "
+            "anyone's name, score or progress.\n"
             f"Words of the week (with meanings):\n{lines}\n\n"
             "1. cover_title: a fun 3-7 word title for the week.\n"
             "2. cover_blurb: one or two friendly sentences about the week.\n"
@@ -216,7 +221,7 @@ def make_special(day: date, *, store: Store | None = None, transport: llm.Transp
             notes.append(f"sunday text fell back to the template: {e}")
             done = sum(1 for x in wk if x["done"])
             block = {"cover_title": "Your Week in Words",
-                     "cover_blurb": f"{done} of {len(wk)} editions done this week. Here's the report card, then "
+                     "cover_blurb": f"{len(wk)} editions this week. Here's your report card, then "
                                     "lock the words in with the mega-quiz.",
                      "teacher_note": "Steady practice beats cramming. See you tomorrow!",
                      "mega_quiz": [q.model_dump() for q in fallback_quiz(words, day)]}

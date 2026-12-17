@@ -41,3 +41,14 @@ def _automation_state(tmp_path, monkeypatch):
     monkeypatch.setattr(alerts, "LOCK", d / "automation.lock")
     monkeypatch.setattr(todoist, "STATE", d / "todoist.json")
     yield
+
+
+@pytest.fixture(autouse=True)
+def _private_db(tmp_path, monkeypatch):
+    """Every test gets its own migrated SQLite DB by default: tests never reach the real database."""
+    from readout.store import Store
+
+    url = f"sqlite:///{tmp_path / 'default.sqlite3'}"
+    monkeypatch.setenv("READOUT_DB_URL", url)
+    Store.open(url).close()
+    yield url

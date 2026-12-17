@@ -378,8 +378,8 @@ def test_sunday_special_report_quiz_cover_cached(world, tmp_path):
     assert sun.weekday() == 6
     for i in range(6):  # Mon 14 .. Sat 19
         generator.generate(sun - timedelta(days=6 - i), store=st, transport=fake)
-    st.run("INSERT INTO streaks (day, completed, score, max_score, current_streak, best_streak) "
-           "VALUES ('2026-12-15', 1, 17, 20, 1, 1)")
+    st.run("INSERT INTO streaks (day, completed, score, max_score, current_streak, best_streak, user_id) "
+           "VALUES ('2026-12-15', 1, 17, 20, 1, 1, (SELECT id FROM users WHERE is_owner = 1))")
     st.commit()
     generator.generate(sun, store=st, transport=fake)
     images = []

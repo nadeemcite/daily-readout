@@ -121,7 +121,7 @@ def test_topic_order_terms_and_revisit(st):
     assert t1.id == topics[1]["id"]
     # weak Arena score (< 3/5) on day 0 -> that topic comes back 3 days later, as a revisit
     iid = st.val("SELECT id FROM items WHERE section = 'interview'")
-    st.run("INSERT INTO responses (edition_id, item_id, answer, score, max_score) VALUES (1, ?, '{}', 1, 5)", (iid,))
+    st.run("INSERT INTO responses (edition_id, item_id, answer, score, max_score, user_id) VALUES (1, ?, '{}', 1, 5, (SELECT id FROM users WHERE is_owner = 1))", (iid,))
     t3 = picker.pick_topic(st, d0 + timedelta(days=3))
     assert t3.id == topics[0]["id"] and t3.revisit and t3.term != t.term
 
@@ -233,7 +233,7 @@ class Fake:
                                                     "mood": {"pixel": "happy"}}] * 3},
                 "flashback": {"authors": "A. Author", "paragraph": "It mattered.", "fun_fact": "True fact."},
                 "asked": ({"title": "Answer", "paragraphs": ["one", "two"], "fun_fact": "f"}
-                          if "asked: he asked" in user else None),
+                          if "asked: a reader asked" in user else None),
             }
         return {"message": {"content": json.dumps(out)}, "prompt_eval_count": 100, "eval_count": 50, "done_reason": "stop"}
 

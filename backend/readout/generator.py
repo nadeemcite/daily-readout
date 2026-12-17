@@ -46,7 +46,7 @@ class WordDraft(Strict):
     examples: list[str] = Field(min_length=2, max_length=2)
     synonyms: list[str] = Field(default=[], max_length=4)
     opposites: list[str] = Field(default=[], max_length=3)
-    sentence_prompt: str = Field(description="a fun prompt asking him to write his own sentence with the word")
+    sentence_prompt: str = Field(description="a fun prompt asking the reader to write their own sentence with the word")
     illustration: Literal[scenes.MOTIFS] | None = Field(default=None, description="animated art motif that fits the meaning")
 
 
@@ -117,8 +117,9 @@ class CluesOut(Strict):
 # ---------------------------------------------------------------- prompts
 SYSTEM = (
     "You write content for 'Roz ka Akhbaar' (The Daily Readout), a colorful kids-newspaper-style daily "
-    "edition for Nadeem, an adult AI/ML engineer from India who is improving his English vocabulary and "
-    "preparing for AI interviews. Voice: playful, warm, clear, simple English; Hinglish in Roman script "
+    "edition shared by many readers: adults (many from India) improving their English vocabulary and "
+    "preparing for AI/ML engineering interviews. Talk to the reader as 'you'; never name, describe or "
+    "invent a specific real reader. Voice: playful, warm, clear, simple English; Hinglish in Roman script "
     "where asked. Facts must be accurate; never invent numbers, dates or quotes you are unsure of. "
     "Reply with ONE JSON object that matches the given JSON schema exactly; no markdown, no extra keys."
 )
@@ -135,15 +136,15 @@ def writer_prompt(p: Picks) -> str:
     w, t = p.word, p.topic
     wish = p.wish
     if w:
-        word_part = (f'English word of the day: "{w.word}" (from his word bank). Reference meaning: '
+        word_part = (f'English word of the day: "{w.word}" (from the word bank). Reference meaning: '
                      f'{_clean_meaning(w.meaning) or "n/a"}. Keep "word" exactly "{w.word}".')
     else:
         avoid = ", ".join(sorted(p.known_words)[:200])
         word_part = ("No word is due today: choose ONE useful, single-word English vocabulary word (B2-C1 level, "
                      "letters only, 4-14 letters) that is NOT in this list: " + avoid)
-    tech_subject = (f'the concept he asked about: "{wish.text}"' if wish and wish.placement == "tech_word"
+    tech_subject = (f'the concept a reader asked about: "{wish.text}"' if wish and wish.placement == "tech_word"
                     else f'"{t.term}" (topic: {t.name})')
-    theme = f'his question: "{wish.text}"' if wish and wish.placement == "story" else p.theme
+    theme = f'a reader\'s question: "{wish.text}"' if wish and wish.placement == "story" else p.theme
     anim = tech_animation(p)
     labels = (f" tokens = {scenes.SCENE_LABELS[anim]} (3-8 labels, each at most 16 characters); they label the "
               f"objects in a 3D '{anim}' animation, so they must fit {tech_subject}." if scenes.needs_labels(anim)
@@ -156,7 +157,7 @@ def writer_prompt(p: Picks) -> str:
         f"illustration = the animated art motif that best fits the meaning, one of: {motifs}.",
         "",
         f"tech: Tech Word = {tech_subject}. expansion = full name or a 3-6 word subtitle. one_liner = what it is "
-        "in one or two sentences. analogy = an everyday analogy. interview_line = one quotable sentence he "
+        "in one or two sentences. analogy = an everyday analogy. interview_line = one quotable sentence the reader "
         "could say in an interview. steps = 3-6 steps of a tiny step-by-step animation that explains how it "
         "works (label <= 3 words, caption <= 20 words); each step is about five seconds of animation." + labels,
         "",
@@ -177,7 +178,7 @@ def writer_prompt(p: Picks) -> str:
         "sfx = a short sound effect like 'BOING!' (max 12 characters) or null, at most two panels; action = one of "
         + ", ".join(scenes.COMIC_ACTIONS) + "; actor = who does the action ('pixel' or 'zara').",
         "",
-        f'flashback: paper #{p.paper.no} of his "100 Research Papers That Changed AI" series: '
+        f'flashback: paper #{p.paper.no} of the "100 Research Papers That Changed AI" series: '
         f'"{p.paper.title}" ({p.paper.year}). authors = the real author list (shorten with "et al." if more than four). '
         "paragraph = 70-110 words: the problem, the key idea, why it mattered. fun_fact = one true, surprising fact.",
         "",
@@ -185,7 +186,7 @@ def writer_prompt(p: Picks) -> str:
         "forecast = a funny weather-style forecast line about today's edition.",
     ]
     if wish and wish.placement == "feature":
-        lines += ["", f'asked: he asked "{wish.text}". title = a catchy title; paragraphs = 2-3 short, '
+        lines += ["", f'asked: a reader asked "{wish.text}". title = a catchy title; paragraphs = 2-3 short, '
                   "accurate, fun paragraphs answering it; fun_fact = one related fact."]
     else:
         lines += ["", "asked: null."]
@@ -335,14 +336,14 @@ def _check_writer(p: Picks) -> Callable[[WriterOut], None]:
             raise ValueError(f'word must be exactly "{p.word.word}"')
         if not p.word:
             if not is_puzzle_word(word) or word.lower() in {k.lower() for k in p.known_words}:
-                raise ValueError("new word must be letters only, 3-14 long, and not already in his word bank")
+                raise ValueError("new word must be letters only, 3-14 long, and not already in the word bank")
         if not uses_word(w.story.text, word) and word.lower() not in w.story.text.lower():
             raise ValueError(f'story must use the word "{word}"')
         n = len(w.story.text.split())
         if not 150 <= n <= 200:
             raise ValueError(f"story text must be 150-200 words, got {n}")
         if p.wish and p.wish.placement == "feature" and not w.asked:
-            raise ValueError("asked is required (he asked a question)")
+            raise ValueError("asked is required (a reader asked a question)")
     return check
 
 

@@ -20,6 +20,9 @@ class Store:
         s = cls(db.connect(url), d)
         if migrate:
             db.migrate(s.conn, d)
+            from .users import ensure_owner
+
+            ensure_owner(s)  # pre-multi-user rows (user_id NULL) belong to the owner
         return s
 
     def _sql(self, sql: str) -> str:

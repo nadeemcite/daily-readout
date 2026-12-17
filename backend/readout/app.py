@@ -95,11 +95,18 @@ def save_wish(text: str, priority: str) -> int:
 
     st = Store.open(migrate=False)
     try:
-        st.run("INSERT INTO wishes (text, source, priority) VALUES (?, 'edition', ?)", (text, priority))
+        st.run("INSERT INTO wishes (text, source, priority, user_id) VALUES (?, 'edition', ?, "
+               "(SELECT id FROM users WHERE is_owner = 1))", (text, priority))
         st.commit()
         return int(st.val("SELECT COUNT(*) FROM wishes WHERE status = 'queued'") or 0)
     finally:
         st.close()
+
+
+def _is_owner_email(email: str) -> bool:
+    from .users import owner_email
+
+    return email.strip().lower() == owner_email()
 
 
 def _bad(msg: str, code: int = 400) -> JSONResponse:
@@ -125,6 +132,9 @@ async def api_wish(request: Request) -> JSONResponse:
         data = {k: v[0] for k, v in parse_qs(raw.decode("utf-8", "replace")).items()}
     if not isinstance(data, dict):
         return _bad("invalid body")
+    me = signed_in(request)
+    if me and not _is_owner_email(me):
+        return _bad("the Curiosity Inbox is open to the owner only", 403)
     text = " ".join(str(data.get("text") or "").split())
     priority = str(data.get("priority") or "normal")
     if not WISH_MIN <= len(text) <= WISH_MAX:
@@ -185,20 +195,49 @@ def _date(v: Any) -> date:
         raise ApiError("date must be YYYY-MM-DD") from None
 
 
-def _with_ctx(day: date, fn: Callable[[Any], Any]) -> Any:
-    """Run fn(ctx) with a fresh DB connection (sync; call through run_in_threadpool)."""
-    from . import scoring
+def resolve_user(st: Any, email: str | None) -> dict[str, Any]:
+    """The signed-in user (created on first use); scripts with the edition token act as the owner."""
+    from . import users
+
+    if email:
+        return users.by_email(st, email) or users.upsert_login(st, email)
+    return users.by_id(st, users.owner_id(st))  # type: ignore[return-value]
+
+
+def _with_ctx(day: date, fn: Callable[[Any], Any], email: str | None = None) -> Any:
+    """Run fn(ctx) for the signed-in user with a fresh DB connection (sync; call through run_in_threadpool)."""
+    from . import scoring, users
 
     try:
         st = open_store()
     except Exception:  # noqa: BLE001 - never leak DB details
         raise ApiError("database unavailable", 503) from None
     try:
-        return fn(scoring.load_ctx(st, day))
+        return fn(scoring.load_ctx(st, day, user=resolve_user(st, email)))
     except scoring.ScoreError as e:
         raise ApiError(str(e), e.status) from None
+    except users.UserError as e:
+        raise ApiError(e.msg, e.status) from None
     finally:
         st.close()
+
+
+def _take(c: Any, kind: str) -> None:
+    """Count one capped use for the user answering (owner and DB-less samples are never capped)."""
+    from . import users
+
+    if c.st is not None and c.user_id is not None:
+        users.take(c.st, {"id": c.user_id, "is_owner": c.is_owner}, kind)
+
+
+def _spend(c: Any) -> None:
+    from . import users
+
+    if c.st is not None:
+        try:
+            users.check_spend(c.st)
+        except Exception:  # noqa: BLE001 - the alarm must never break an answer
+            pass
 
 
 def _public_resp(key: str, r: dict[str, Any], ed: Any) -> dict[str, Any]:
@@ -219,8 +258,21 @@ def _state(c: Any) -> dict[str, Any]:
         "max": scoring.max_points(c.ed),
         "responses": {k: _public_resp(k, v, c.ed) for k, v in got.items() if k != "submit"},
         "submitted": (got.get("submit") or {}).get("answer"),
-        "streak": scoring.streak_now(c.st, c.ed.date),
+        "streak": scoring.streak_now(c.st, c.ed.date, c.user_id),
+        "week": _week(c),
     }
+
+
+def _week(c: Any) -> list[dict[str, Any]] | None:
+    """This user's own Sunday report card (the edition's stored report is the owner's)."""
+    if c.ed.sunday is None:
+        return None
+    if c.st is None or c.edition_id is None:
+        return [d.model_dump(mode="json") for d in c.ed.sunday.report]
+    from .sunday import week
+
+    return [{"day": w["day"], "word": w["word"], "score": w["score"], "max": w["max"], "done": w["done"]}
+            for w in week(c.st, c.ed.date, c.user_id)]
 
 
 def _grade_text(c: Any, key: str, text: str, request_ip: str) -> dict[str, Any]:
@@ -237,6 +289,7 @@ def _grade_text(c: Any, key: str, text: str, request_ip: str) -> dict[str, Any]:
         return _public_resp(key, prev, ed)  # same sentence again: no new model call
     if not GRADE_LIMIT.allow(request_ip):
         raise ApiError("too many graded answers, try again later", 429)
+    _take(c, "grade")
     if key == "word":
         w = ed.word_wall
         g = grading.grade_sentence(w.word, w.meaning, text, day=ed.date, store=c.st)
@@ -253,6 +306,7 @@ def _grade_text(c: Any, key: str, text: str, request_ip: str) -> dict[str, Any]:
         scoring.save(c, key, {"text": text}, pts, scoring.BASE_MAX["interview"], None, fb, g.model)
         res = {"score": pts, "max": scoring.BASE_MAX["interview"], "result": None, "feedback": fb,
                "answer": {"text": text}, "graded_by": g.model, "model_answer": iv.model_answer}
+    _spend(c)
     return res
 
 
@@ -275,7 +329,8 @@ def _api(fn):
 @_api
 async def api_state(request: Request) -> JSONResponse:
     day = _date(request.query_params.get("date"))
-    return JSONResponse(await run_in_threadpool(_with_ctx, day, _state))
+    return JSONResponse(await run_in_threadpool(_with_ctx, day, _state, signed_in(request)),
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/response")
@@ -292,6 +347,7 @@ async def api_response(request: Request) -> JSONResponse:
     if not isinstance(answer, dict):
         raise ApiError("answer must be an object")
     ip = client_ip(request)
+    me = signed_in(request)
     if not RESP_LIMIT.allow(ip):
         raise ApiError("too many answers, slow down", 429)
     if key in TEXT_KEYS:
@@ -302,10 +358,10 @@ async def api_response(request: Request) -> JSONResponse:
         if key == "word" and len(text) > 400:
             raise ApiError("keep the sentence under 400 characters")
         res = await run_in_threadpool(_with_ctx, day, lambda c: {**_grade_text(c, key, text, ip),
-                                                                 "stored": c.edition_id is not None})
+                                                                 "stored": c.edition_id is not None}, me)
     else:
         res = await run_in_threadpool(_with_ctx, day, lambda c: {**scoring.record(c, key, answer),
-                                                                 "stored": c.edition_id is not None})
+                                                                 "stored": c.edition_id is not None}, me)
     return JSONResponse({"ok": True, "key": key, **res})
 
 
@@ -329,11 +385,11 @@ async def api_grade(request: Request) -> JSONResponse:
             return _public_resp(key, prev, c.ed)
         text = (prev.get("answer") or {}).get("text") or ""
         if key == "interview":  # allow the one re-grade the busy grader owed him
-            c.st.run("DELETE FROM responses WHERE item_id = ?", (scoring.item_id(c, key),))
+            c.st.run("DELETE FROM responses WHERE item_id = ? AND user_id = ?", (scoring.item_id(c, key), c.user_id))
             c.st.commit()
         return _grade_text(c, key, text, ip)
 
-    return JSONResponse({"ok": True, "key": key, **await run_in_threadpool(_with_ctx, day, run)})
+    return JSONResponse({"ok": True, "key": key, **await run_in_threadpool(_with_ctx, day, run, signed_in(request))})
 
 
 @app.post("/api/read")
@@ -364,6 +420,7 @@ async def api_read(request: Request) -> JSONResponse:
     def run(c: Any) -> dict[str, Any]:
         if c.ed.read_aloud is None:
             raise ApiError("no read-aloud in this edition")
+        _take(c, "read")
         try:
             tr = grading.transcribe(audio, ctype, seconds=seconds or 60, day=day, store=c.st)
         except grading.STTError:
@@ -378,13 +435,29 @@ async def api_read(request: Request) -> JSONResponse:
             fb["fluency"] = flu
         scoring.save(c, "read", {"transcript": tr["text"][:6000], "seconds": round(seconds, 1)}, pts,
                      scoring.BASE_MAX["read"], None, fb, tr["model"])
+        _spend(c)
         return {"score": pts, "max": scoring.BASE_MAX["read"], "feedback": fb, "graded_by": tr["model"],
                 "stored": c.edition_id is not None}
 
-    return JSONResponse({"ok": True, "key": "read", **await run_in_threadpool(_with_ctx, day, run)})
+    return JSONResponse({"ok": True, "key": "read", **await run_in_threadpool(_with_ctx, day, run, signed_in(request))})
 
 
 SPEAK_LIMIT = RateLimiter(((30, 600), (200, 86400)))  # on-demand Phonon (cache hits count too)
+
+
+def _take_speak(email: str | None) -> None:
+    from . import users
+
+    try:
+        st = open_store()
+    except Exception:  # noqa: BLE001 - no DB: fall back to the per-IP limit only
+        return
+    try:
+        users.take(st, resolve_user(st, email), "speak")
+    except users.UserError as e:
+        raise ApiError(e.msg, e.status) from None
+    finally:
+        st.close()
 
 
 @app.post("/api/speak")
@@ -400,6 +473,7 @@ async def api_speak(request: Request) -> Response:
     text = str(data.get("text") or "")
     if not SPEAK_LIMIT.allow(client_ip(request)):
         raise ApiError("too many audio requests, try again later", 429)
+    await run_in_threadpool(_take_speak, signed_in(request))
     try:
         audio = await run_in_threadpool(audio_server.speak, text)
     except audio_server.AudioServerError as e:
@@ -416,7 +490,7 @@ async def api_submit(request: Request) -> JSONResponse:
     day = _date(data.get("date"))
     if not RESP_LIMIT.allow(client_ip(request)):
         raise ApiError("too many requests", 429)
-    summary = await run_in_threadpool(_with_ctx, day, lambda c: scoring.submit(c))
+    summary = await run_in_threadpool(_with_ctx, day, lambda c: scoring.submit(c), signed_in(request))
     return JSONResponse({"ok": True, "summary": summary})
 
 
@@ -460,7 +534,7 @@ def signed_in(request: Request) -> str | None:
 @app.middleware("http")
 async def edition_auth(request: Request, call_next):
     path = request.url.path
-    if request.method == "POST" and path.startswith("/api/") and not _same_origin(request):
+    if request.method not in ("GET", "HEAD", "OPTIONS") and path.startswith("/api/") and not _same_origin(request):
         return _bad("cross-site request refused", 403)
     if auth.is_public(path) or not auth.enforced():
         return await call_next(request)
@@ -499,6 +573,16 @@ def auth_google(next: str | None = None):  # noqa: A002
     return resp
 
 
+def _login_user(info: dict[str, Any]) -> None:
+    from . import users
+
+    st = open_store()
+    try:
+        users.upsert_login(st, info["email"], info.get("name"), info.get("picture"))
+    finally:
+        st.close()
+
+
 @app.api_route("/auth/google/callback", methods=["GET", "HEAD"])
 async def auth_google_callback(request: Request, code: str | None = None, state: str | None = None,
                                error: str | None = None):
@@ -524,6 +608,12 @@ async def auth_google_callback(request: Request, code: str | None = None, state:
             resp.delete_cookie(auth.cookie_name(), path="/", secure=True, httponly=True, samesite="lax")
         else:
             value = auth.session_value(info["email"])
+            try:
+                await run_in_threadpool(_login_user, info)
+            except Exception:  # noqa: BLE001 - the user row is also created lazily on first API call
+                import logging
+
+                logging.getLogger("readout").warning("could not record sign-in for a user")
             if not value:
                 resp = RedirectResponse("/login?error=config", status_code=302, headers=NO_STORE)
             else:
@@ -540,10 +630,37 @@ def auth_logout():
     return resp
 
 
+def _me(email: str | None, patch: dict[str, Any] | None = None) -> dict[str, Any]:
+    from . import users
+
+    try:
+        st = open_store()
+    except Exception:  # noqa: BLE001
+        raise ApiError("database unavailable", 503) from None
+    try:
+        u = resolve_user(st, email)
+        if patch is not None:
+            u = users.update_profile(st, u["id"], patch)
+        cap = {} if u["is_owner"] else users.caps()
+        return {"ok": True, "user": u, "usage": users.usage_today(st, u["id"]), "caps": cap,
+                "features": {"wishes": u["is_owner"], "word_bank": u["is_owner"]}}
+    except users.UserError as e:
+        raise ApiError(e.msg, e.status) from None
+    finally:
+        st.close()
+
+
 @app.get("/api/me")
-def api_me(request: Request) -> JSONResponse:
-    email = signed_in(request)
-    return JSONResponse({"ok": True, "email": email}, headers={"Cache-Control": "no-store"})
+@_api
+async def api_me(request: Request) -> JSONResponse:
+    return JSONResponse(await run_in_threadpool(_me, signed_in(request)), headers={"Cache-Control": "no-store"})
+
+
+@app.patch("/api/me")
+@_api
+async def api_me_update(request: Request) -> JSONResponse:
+    data = await _json_body(request)
+    return JSONResponse(await run_in_threadpool(_me, signed_in(request), data), headers={"Cache-Control": "no-store"})
 
 
 from .api import router as api_router  # noqa: E402 - JSON API for the Next.js frontend

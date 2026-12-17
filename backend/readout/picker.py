@@ -161,13 +161,19 @@ def load_topics() -> list[dict[str, Any]]:
     return yaml.safe_load(TOPICS_FILE.read_text(encoding="utf-8"))["topics"]
 
 
+def _owner(st: Store) -> int:
+    from .users import owner_id
+
+    return owner_id(st)
+
+
 def _interview_score(st: Store, day: date, topic: str) -> float | None:
     """Lowest Arena score (1-5 scale) for `topic` in the edition dated `day`, if graded."""
     rows = st.all(
         "SELECT r.score, r.max_score, i.payload FROM responses r JOIN items i ON i.id = r.item_id "
         "JOIN editions e ON e.id = i.edition_id WHERE i.section = 'interview' AND e.edition_date = ? "
-        "AND r.score IS NOT NULL",
-        (day.isoformat(),),
+        "AND r.score IS NOT NULL AND r.user_id = ?",  # the shared edition follows the owner's practice
+        (day.isoformat(), _owner(st)),
     )
     scores = [
         5 * float(r["score"]) / float(r["max_score"]) if r["max_score"] else float(r["score"])
@@ -265,10 +271,16 @@ def edition_no(st: Store, day: date) -> int:
     return int(st.val("SELECT COALESCE(MAX(edition_no), 0) FROM editions") or 0) + 1
 
 
-def streak_info(st: Store, day: date) -> tuple[int, int, dict[str, float] | None]:
-    y = st.one("SELECT completed, score, max_score, current_streak FROM streaks WHERE day = ?",
-               ((day - timedelta(days=1)).isoformat(),))
-    best = int(st.val("SELECT COALESCE(MAX(best_streak), 0) FROM streaks WHERE day < ?", (day.isoformat(),)) or 0)
+def streak_info(st: Store, day: date, uid: int | None = None) -> tuple[int, int, dict[str, float] | None]:
+    """Streak numbers for user `uid` (default: the owner) before the edition dated `day`."""
+    if uid is None:
+        from .users import owner_id
+
+        uid = owner_id(st)
+    y = st.one("SELECT completed, score, max_score, current_streak FROM streaks WHERE day = ? AND user_id = ?",
+               ((day - timedelta(days=1)).isoformat(), uid))
+    best = int(st.val("SELECT COALESCE(MAX(best_streak), 0) FROM streaks WHERE day < ? AND user_id = ?",
+                      (day.isoformat(), uid)) or 0)
     if not y:
         return 0, best, None
     cur = int(y["current_streak"]) if y["completed"] else 0

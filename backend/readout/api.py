@@ -74,6 +74,10 @@ def edition_payload(ed: Edition, stored: bool) -> dict[str, Any]:
     if "interview" in d:  # revealed by /api/response after his own answer, never up front
         d["interview"]["model_answer_count"] = len(d["interview"].pop("model_answer", []))
         d["interview"].pop("demo_grade", None)
+    for k in ("streak", "best_streak", "yesterday"):  # the owner's numbers: each user gets theirs from /api/state
+        d["masthead"].pop(k, None)
+    if "sunday" in d:
+        d["sunday"].pop("report", None)  # per-user report card: /api/state "week"
     if "read_aloud" in d:
         d["read_aloud"].pop("demo_stumbles", None)
         d["read_aloud"].pop("speak", None)

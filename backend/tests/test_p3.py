@@ -345,8 +345,8 @@ def test_submit_scores_updates_streak_badges_and_sr(env, tmp_path):
     st = env.st
     # yesterday was completed with a 2-day streak
     prev = st.insert("INSERT INTO editions (edition_date, edition_no, content) VALUES ('2026-12-17', 99, '{}')")
-    st.run("INSERT INTO streaks (day, edition_id, completed, score, max_score, current_streak, best_streak) "
-           "VALUES ('2026-12-17', ?, 1, 15, 20, 2, 5)", (prev,))
+    st.run("INSERT INTO streaks (day, edition_id, completed, score, max_score, current_streak, best_streak, user_id) "
+           "VALUES ('2026-12-17', ?, 1, 15, 20, 2, 5, (SELECT id FROM users WHERE is_owner = 1))", (prev,))
     st.commit()
     ed = _complete(env)
     word = ed.word_wall.word
@@ -375,7 +375,7 @@ def test_submit_scores_updates_streak_badges_and_sr(env, tmp_path):
 
 def test_streak_resets_after_a_missed_day(env):
     prev = env.st.insert("INSERT INTO editions (edition_date, edition_no, content) VALUES ('2026-12-17', 99, '{}')")
-    env.st.run("INSERT INTO streaks (day, edition_id, completed, current_streak, best_streak) VALUES ('2026-12-17', ?, 0, 0, 4)",
+    env.st.run("INSERT INTO streaks (day, edition_id, completed, current_streak, best_streak, user_id) VALUES ('2026-12-17', ?, 0, 0, 4, (SELECT id FROM users WHERE is_owner = 1))",
                (prev,))
     env.st.commit()
     s = env.post("/api/submit", json={"date": DAY.isoformat()}).json()["summary"]

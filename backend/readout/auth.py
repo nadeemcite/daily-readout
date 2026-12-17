@@ -115,6 +115,14 @@ def callback_url() -> str:
     return base_url() + CALLBACK_PATH
 
 
+def open_signup() -> bool:
+    """Any verified Google account may sign in (restructure Phase 2). Off: only READOUT_ALLOWED_EMAILS."""
+    v = os.environ.get("READOUT_OPEN_SIGNUP")
+    if v is not None and v.strip() != "":
+        return v.strip().lower() in ("1", "true", "yes", "on")
+    return bool(settings().get("open_signup", True))
+
+
 def allowed_emails() -> set[str]:
     raw = os.environ.get("READOUT_ALLOWED_EMAILS") or DEFAULT_ALLOWED
     return {e.strip().lower() for e in raw.split(",") if e.strip()}
@@ -179,7 +187,7 @@ def session_value(email: str, now: float | None = None) -> str | None:
 
 
 def session_email(value: str | None, now: float | None = None) -> str | None:
-    """The signed-in email, if the cookie is authentic, unexpired and still allowlisted."""
+    """The signed-in email, if the cookie is authentic, unexpired and (without open sign-up) still allowlisted."""
     d = unsign(value)
     if not d or d.get("typ") != "session":
         return None
@@ -189,7 +197,7 @@ def session_email(value: str | None, now: float | None = None) -> str | None:
         return None
     if exp <= now or iat > now + 300 or exp - iat > cookie_max_age():
         return None
-    return email if email.lower() in allowed_emails() else None
+    return email if open_signup() or email.lower() in allowed_emails() else None
 
 
 # ---------------------------------------------------------------- next URL
@@ -278,11 +286,16 @@ def exchange(code: str, *, post: Post | None = None, get: Get | None = None) -> 
         raise OAuthError("could not read your Google profile") from None
     if not isinstance(info, dict):
         raise OAuthError("could not read your Google profile")
-    return {"email": str(info.get("email") or ""), "email_verified": info.get("email_verified") is True}
+    pic = info.get("picture")
+    return {"email": str(info.get("email") or ""), "email_verified": info.get("email_verified") is True,
+            "name": str(info.get("name") or "")[:80] or None,
+            "picture": pic if isinstance(pic, str) and pic.startswith("https://") else None}
 
 
 def allowed(info: dict[str, Any]) -> bool:
-    return info.get("email_verified") is True and str(info.get("email") or "").lower() in allowed_emails()
+    if info.get("email_verified") is not True or "@" not in str(info.get("email") or ""):
+        return False
+    return open_signup() or str(info.get("email") or "").lower() in allowed_emails()
 
 
 # ---------------------------------------------------------------- public paths

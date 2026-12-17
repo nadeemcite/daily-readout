@@ -137,6 +137,7 @@ def test_allowlisted_verified_email_gets_session_cookie(client, google):
 
 
 def test_email_case_insensitive_and_env_allowlist(client, google, monkeypatch):
+    monkeypatch.setenv("READOUT_OPEN_SIGNUP", "0")  # allowlist mode is still supported
     google.info = {"email": "Nadeem.Sajjad.1991@Gmail.com", "email_verified": True}
     _, state = begin(client)
     r = client.get("/auth/google/callback", params={"code": "c", "state": state})
@@ -153,7 +154,8 @@ def test_email_case_insensitive_and_env_allowlist(client, google, monkeypatch):
     {"email": "intruder@example.com", "email_verified": True},
     {"email": "", "email_verified": True},
 ])
-def test_unverified_or_not_allowlisted_gets_403(client, google, info):
+def test_unverified_or_not_allowlisted_gets_403(client, google, info, monkeypatch):
+    monkeypatch.setenv("READOUT_OPEN_SIGNUP", "0")
     google.info = info
     _, state = begin(client)
     r = client.get("/auth/google/callback", params={"code": "c", "state": state})
