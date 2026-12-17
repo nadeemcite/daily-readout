@@ -50,7 +50,7 @@ API (all JSON, ≤16 KB):
 - `POST /api/read?date=&seconds=` — raw `audio/*` body (≤8 MB, never stored) → OpenAI `whisper-1`
   (Ollama has no audio model) → stumbled words.
 - `POST /api/submit {date}` — total, streak, badges, Lafzi spaced repetition (first submit only), and the
-  commit-3 hook stub (numbers-only summary in `data/score-summaries/`; P5 commits it).
+  commit-3 hook (numbers-only summary in `data/score-summaries/`, committed to `public/scores/` when armed).
 
 P4 (animations):
 
@@ -72,3 +72,55 @@ P4 (animations):
 - Everything respects `prefers-reduced-motion`: CSS motion is off, and 3D tweens snap and render only on change.
 - Manim is not used. On this aarch64 host it needs moderngl/pycairo built from source (a C++ compiler and the
   cairo/pango dev headers), which would mean system packages.
+
+P5 (automation):
+
+```bash
+.venv/bin/python -m readout daily --dry-run [--date D | --now 2026-12-21T15:30]  # gate, plan, Todoist payload (token masked)
+.venv/bin/python -m readout automation status|arm|disarm   # the timer does nothing until armed
+.venv/bin/python -m readout alerts [--all] [--json] [--ack ID ... | --ack-all]
+.venv/bin/python -m readout todoist --date D [--dry-run]    # idempotent: one task per edition
+.venv/bin/python -m readout scores-sync                      # commit-3 catch-up (+ push)
+.venv/bin/python -m readout sunday --date D [--no-cover]     # rebuild a Sunday special by hand
+```
+
+- Timer: `deploy/systemd/readout-daily.{service,timer}` (copied to `~/.config/systemd/user/`). It fires at 14:00 and
+  15:30 UTC. `readout daily` runs only when it is 21:00 (up to 21:44) local for that date, using the zone from
+  `timezone_schedule`. Up to 20 Dec 2026 that is the 14:00 slot (21:00 ICT). From 21 Dec it is the 15:30 slot
+  (21:00 IST). No edit is needed on the switch day. `Persistent=false`, so a missed slot is not replayed at boot.
+- Flow:
+  1. Score catch-up.
+  2. Generate: first model, one retry with the next model, then lite (a forced lite run if even that fails).
+  3. Sunday special.
+  4. Render + audio, then publish.
+  5. Commit 1: `public/editions/<date>.json`.
+  6. Commit 2: `public/assets/<date>.json`, plus the Sunday cover.
+  7. Push `main`: through the normal gh credential helper and the global pre-push hook, never `--no-verify`.
+  8. Todoist.
+  9. Commit 3: `public/scores/<date>.json`. It is pushed from a background thread after he submits, and the next
+     daily run retries it if that failed.
+
+  Re-running a date never duplicates anything. Only those paths are committed, so other changes in the working tree
+  are left alone.
+- Privacy: the repo is public, so editions, answers and the word bank are never committed. Each `public/` file
+  holds the following, and `gitflow.assert_public` refuses word, meaning, answer or feedback keys:
+  - edition metadata: number, kind, sections, the public tech term, paper and counts;
+  - hashes and sizes of the published files;
+  - the numbers-only score.
+
+  A tech term that came from one of his wishes is left out.
+- Todoist (secret `todoist_token` = GSM `todist_api_key`, API v1):
+  - content `📰 Reading Task` in his Inbox, label `reading`;
+  - description is the edition link with the login token;
+  - due 01:30 local the next day, plus a 22:30 reminder (best effort: needs Todoist Pro);
+  - task ids are kept in `data/todoist.json`, and existing tasks are checked for the edition URL first.
+- Alerts are for Bob (Raghav relays). Nothing contacts Nadeem.
+  - `data/alerts.jsonl` holds one JSON line per alert: `id, at, level (critical|error|warning), source, date,
+    message, for: "bob", ack`.
+  - `data/status.json` holds the last run's step results, armed, the next run times, the last commit 3 and the
+    unacknowledged count.
+  - Messages are scrubbed of tokens and URLs with `?t=`. Read them with `readout alerts`; acknowledge with `--ack`.
+- Sunday: the report card (Mon–Sat scores from the DB), a mega-quiz with one question per word of the week (one model
+  call, validated, with a deterministic fallback) and a cover from OpenAI `gpt-image-2` (low quality, webp, about
+  60 KB). The cover prompt contains only public tech terms. It is cached in `data/covers/` by prompt hash, so it is
+  never paid for twice (about $0.01–0.02 a week).
