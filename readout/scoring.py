@@ -385,9 +385,13 @@ def public_summary(summary: dict[str, Any]) -> dict[str, Any]:
 
 
 def commit3_hook(summary: dict[str, Any]) -> Path:
-    """P3 stub: writes the public score summary to data/score-summaries/<date>.json (gitignored).
-    P5 replaces this with the real 'commit 3: daily score summary' to the public repo."""
+    """Commit 3: write the numbers-only summary to data/score-summaries/<date>.json, then (when automation
+    is armed) commit it as public/scores/<date>.json and push, in a background thread. A failure raises an
+    alert for Bob; the next daily run retries it (daily.catch_up_scores)."""
     SUMMARY_DIR.mkdir(parents=True, exist_ok=True)
     p = SUMMARY_DIR / f"{summary['date']}.json"
     p.write_text(json.dumps(public_summary(summary), ensure_ascii=False, indent=2), encoding="utf-8")
+    from .daily import commit3_async
+
+    commit3_async(public_summary(summary))
     return p
