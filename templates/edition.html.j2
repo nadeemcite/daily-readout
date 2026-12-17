@@ -4,6 +4,7 @@
 {%- set iv = e.interview -%}
 {%- set ra = e.read_aloud -%}
 {%- set pz = e.puzzle -%}
+{%- set ask = e.asked -%}
 <!doctype html>
 <html lang="en">
 <head>
@@ -60,11 +61,12 @@
   <ul>
     {% if e.sunday %}<li><a href="#sunday" data-nav="sunday">🌞 Sunday</a></li>{% endif %}
     <li><a href="#word" data-nav="word">🔤 Word</a></li>
-    <li><a href="#tech" data-nav="tech">🤖 Tech</a></li>
-    <li><a href="#interview" data-nav="interview">🎤 Arena</a></li>
-    <li><a href="#read" data-nav="read">📣 Read</a></li>
+    {% if ask and ask.placement == 'feature' %}<li><a href="#asked" data-nav="asked">🙋 Asked</a></li>{% endif %}
+    {% if t %}<li><a href="#tech" data-nav="tech">🤖 Tech</a></li>{% endif %}
+    {% if iv %}<li><a href="#interview" data-nav="interview">🎤 Arena</a></li>{% endif %}
+    {% if ra %}<li><a href="#read" data-nav="read">📣 Read</a></li>{% endif %}
     <li><a href="#puzzles" data-nav="puzzles">🧩 Puzzles</a></li>
-    <li><a href="#comic" data-nav="comic">💬 Comic</a></li>
+    {% if e.comic %}<li><a href="#comic" data-nav="comic">💬 Comic</a></li>{% endif %}
     <li><a href="#flashback" data-nav="flashback">📜 Flashback</a></li>
     <li><a href="#done" data-nav="done">✅ Done</a></li>
     <li><a href="#wish" data-nav="wish">💡 Wish</a></li>
@@ -175,11 +177,27 @@
   </form>
 </section>
 
+{% if ask and ask.placement == 'feature' %}
+<!-- ============ TUMNE POOCHA THA (a wish from the Curiosity Inbox) ============ -->
+<section class="card c-asked span-12" id="asked" data-section="asked">
+  <span class="label">🙋 Tumne poocha tha</span>
+  <span class="sticker sticker-wish">You asked this!</span>
+  <p class="asked-q">“{{ ask.wish }}”</p>
+  <h2>{{ ask.title }}</h2>
+  {% for para in ask.paragraphs %}<p class="para">{{ para }}</p>{% endfor %}
+  {% if ask.fun_fact %}<p class="funfact"><b>Fun fact!</b> {{ ask.fun_fact }}</p>{% endif %}
+  <button type="button" class="btn btn-done" data-mark="asked">🤓 Now I know</button>
+</section>
+{% endif %}
+
+{% if t %}
 <!-- ============ TECH WORD ============ -->
 <section class="card c-tech span-5" id="tech" data-section="tech">
   <span class="label">🤖 Tech Word</span>
+  {% if ask and ask.placement == 'tech_word' %}<span class="sticker sticker-wish" title="{{ ask.wish }}">🙋 Tumne poocha tha</span>{% endif %}
   <h2 class="term">{{ t.term }}</h2>
   <p class="expansion">{{ t.expansion }}</p>
+  {% if t.animation == 'kv_cache' %}
   <div class="kv-stage" id="kv" aria-label="Animation: how a KV cache grows token by token">
     <div class="kv-row kv-tokens" id="kv-tokens"></div>
     <div class="kv-cache">
@@ -193,13 +211,27 @@
       <button type="button" class="btn btn-small btn-ghost" id="kv-reset">↺ Restart</button>
     </div>
   </div>
+  {% else %}
+  <div class="kv-stage steps-stage" id="steps" aria-label="Animation: {{ t.term }} step by step">
+    <ol class="steps-row" id="steps-row">
+      {% for st in t.steps %}<li class="step-chip" data-i="{{ loop.index0 }}"><b>{{ loop.index }}</b> {{ st.label }}</li>{% endfor %}
+    </ol>
+    <p class="kv-caption" id="steps-caption">Press play ▶</p>
+    <div class="kv-controls">
+      <button type="button" class="btn btn-small" id="steps-play">▶ Play</button>
+      <button type="button" class="btn btn-small btn-ghost" id="steps-reset">↺ Restart</button>
+    </div>
+  </div>
+  {% endif %}
   <p class="one-liner">{{ t.one_liner }}</p>
   <p class="analogy">💡 {{ t.analogy }}</p>
   <blockquote class="interview-line"><span>Say it in an interview</span>{{ t.interview_line }}</blockquote>
   {% if t.facts %}<ul class="facts">{% for f in t.facts %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
   <button type="button" class="btn btn-done" data-mark="tech">👍 Got it</button>
 </section>
+{% endif %}
 
+{% if iv %}
 <!-- ============ INTERVIEW ARENA ============ -->
 <section class="card c-interview span-7" id="interview" data-section="interview">
   <span class="label">🎤 Interview Arena</span>
@@ -214,6 +246,7 @@
       <span class="counter" id="iv-count">0 words</span>
     </div>
   </form>
+  {% if iv.demo_grade %}
   <div class="iv-result" id="iv-result" hidden>
     <div class="grade">
       <div class="stars" id="iv-stars" aria-label="score"></div>
@@ -222,16 +255,22 @@
     <div class="missed"><b>You missed:</b><ul id="iv-missed"></ul></div>
     <p class="nice" id="iv-nice"></p>
   </div>
+  {% else %}
+  <p class="sample-note iv-saved" id="iv-saved" hidden>Answer kept in this browser. Real grading arrives in P3; compare with the model answer below.</p>
+  {% endif %}
   <div class="model-answer" id="iv-model" data-locked="true">
     <h3>🏅 Model answer <span class="lock" aria-hidden="true">🔒</span></h3>
     <ol>{% for p in iv.model_answer %}<li>{{ p }}</li>{% endfor %}</ol>
     <p class="locked-msg">Unlocks after you lock in your answer.</p>
   </div>
 </section>
+{% endif %}
 
+{% if ra %}
 <!-- ============ READ-ALOUD CORNER ============ -->
 <section class="card c-read span-5" id="read" data-section="read">
   <span class="label">📣 Read-Aloud Corner</span>
+  {% if ask and ask.placement == 'story' %}<span class="sticker sticker-wish" title="{{ ask.wish }}">🙋 Tumne poocha tha</span>{% endif %}
   <span class="sticker sticker-kind">{{ ra.kind }}</span>
   <h2>{{ ra.title }}</h2>
   <div class="rec">
@@ -249,6 +288,7 @@
   </div>
   <p class="legend"><span class="tricky">dotted</span> = tricky words · <span class="stumble">highlighted</span> = words you stumbled on</p>
 </section>
+{% endif %}
 
 <!-- ============ PUZZLE PAGE ============ -->
 <section class="card c-puzzle span-12" id="puzzles" data-section="puzzles">
@@ -296,6 +336,7 @@
   </div>
 </section>
 
+{% if e.comic %}
 <!-- ============ COMIC STRIP ============ -->
 <section class="card c-comic span-12" id="comic" data-section="comic">
   <span class="label">💬 Comic Strip</span>
@@ -317,6 +358,7 @@
   </div>
   <button type="button" class="btn btn-done" data-mark="comic">😂 Ha! Read it</button>
 </section>
+{% endif %}
 
 <!-- ============ PAPER FLASHBACK ============ -->
 <section class="card c-flash span-7" id="flashback" data-section="flashback">
@@ -339,11 +381,12 @@
   <ul class="checklist" id="checklist">
     {% if e.sunday %}<li data-check="sunday">Sunday mega-quiz</li>{% endif %}
     <li data-check="word">Word Wall sentence</li>
-    <li data-check="tech">Tech Word</li>
-    <li data-check="interview">Interview answer</li>
-    <li data-check="read">Read aloud</li>
+    {% if ask and ask.placement == 'feature' %}<li data-check="asked">Tumne poocha tha</li>{% endif %}
+    {% if t %}<li data-check="tech">Tech Word</li>{% endif %}
+    {% if iv %}<li data-check="interview">Interview answer</li>{% endif %}
+    {% if ra %}<li data-check="read">Read aloud</li>{% endif %}
     <li data-check="puzzles">Puzzles</li>
-    <li data-check="comic">Comic</li>
+    {% if e.comic %}<li data-check="comic">Comic</li>{% endif %}
     <li data-check="flashback">Paper flashback</li>
   </ul>
   <div class="scoreboard"><span>Score so far</span><b id="score-now">0</b><small>/ <span id="score-max">20</span></small></div>
@@ -361,9 +404,9 @@
       <h2>Kuch naya jaanna hai?</h2>
       <p>Wondering about something? Tell us. A future edition will turn your wish into a word, a story or a puzzle.</p>
     </div>
-    <form class="wish-form" id="wish-form" action="/api/wish" method="post" data-demo="1">
+    <form class="wish-form" id="wish-form" action="/api/wish" method="post">
       <label class="sr-only" for="wish-text">Your wish</label>
-      <textarea id="wish-text" name="text" rows="2" maxlength="280" placeholder="e.g. How do volcanoes work? What is a black hole?"></textarea>
+      <textarea id="wish-text" name="text" rows="2" minlength="3" maxlength="280" required placeholder="e.g. How do volcanoes work? What is a black hole?"></textarea>
       <div class="row wish-row">
         <fieldset class="wish-prio">
           <legend class="sr-only">Priority</legend>
@@ -375,7 +418,7 @@
       <p class="wish-msg" id="wish-msg" role="status" hidden></p>
     </form>
   </div>
-  <p class="sample-note">Preview build: wishes are not saved yet. Saving arrives in P3 (/api/wish).</p>
+  <p class="sample-note">Wishes are never used on the day you send them. One wish per edition, high priority first.</p>
 </section>
 
 </main>

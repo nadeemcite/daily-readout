@@ -1,4 +1,4 @@
-/* Roz ka Akhbaar — edition interactivity (P1 preview: local-only, no server calls). */
+/* Roz ka Akhbaar — edition interactivity (progress is local; wishes go to POST /api/wish). */
 (() => {
   "use strict";
   const D = JSON.parse(document.getElementById("edition-data").textContent);
@@ -15,8 +15,10 @@
 
   /* ---------- scoring ---------- */
   const hasSunday = !!$("#sunday");
-  const MAX = { word: 2, tech: 1, interview: 4, read: 2, ws: 4, quiz: 3, spot: 2, comic: 1, flashback: 1, sunday: D.mega.length };
-  const maxTotal = Object.entries(MAX).reduce((a, [k, v]) => a + (k === "sunday" && !hasSunday ? 0 : v), 0);
+  const MAX = { word: 2, asked: 1, tech: 1, interview: 4, read: 2, ws: 4, quiz: 3, spot: 2, comic: 1, flashback: 1, sunday: D.mega.length };
+  // Lite editions leave some sections out; only count what is on the page.
+  const CARD = { word: "word", asked: "asked", tech: "tech", interview: "interview", read: "read", ws: "puzzles", quiz: "puzzles", spot: "puzzles", comic: "comic", flashback: "flashback", sunday: "sunday" };
+  const maxTotal = Object.entries(MAX).reduce((a, [k, v]) => a + (document.getElementById(CARD[k]) ? v : 0), 0);
   $("#score-max").textContent = maxTotal;
 
   function setPoints(k, v) { state.points[k] = Math.round(v * 10) / 10; save(); refresh(); }
@@ -84,17 +86,28 @@
   updateNav();
   revealActiveTab();
 
-  /* ---------- curiosity inbox (demo until P3 /api/wish) ---------- */
+  /* ---------- curiosity inbox: POST /api/wish ---------- */
   const wishForm = $("#wish-form");
-  if (wishForm) wishForm.addEventListener("submit", (ev) => {
+  if (wishForm) wishForm.addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    const box = $("#wish-text"), msg = $("#wish-msg");
-    const text = box.value.trim();
-    msg.hidden = false;
-    msg.textContent = text
-      ? "📬 Demo only: nice wish! In the real paper it would join the queue for a future edition."
-      : "✏️ Type a wish first!";
-    if (text) box.value = "";
+    const box = $("#wish-text"), msg = $("#wish-msg"), btn = $("#wish-btn");
+    const text = box.value.trim().replace(/\s+/g, " ");
+    const prio = (wishForm.querySelector('input[name="priority"]:checked') || {}).value || "normal";
+    const say = (t, err) => { msg.hidden = false; msg.textContent = t; msg.classList.toggle("err", !!err); };
+    if (text.length < 3) { say("✏️ Type a wish first (at least 3 letters)!", true); return; }
+    btn.disabled = true;
+    try {
+      const r = await fetch("/api/wish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, priority: prio }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok) {
+        box.value = "";
+        say(`📬 Wish saved! It joins the queue (${j.queued} waiting) and shows up in a future edition, never today's.`);
+        const st = $(".sticker-wish", $("#wish"));
+        if (st) st.textContent = `${j.queued} wish${j.queued === 1 ? "" : "es"} in the queue`;
+      } else say(`😕 ${j.error || "Could not save the wish."}`, true);
+    } catch (e) {
+      say("😕 Network problem: the wish was not saved. Try again in a bit.", true);
+    } finally { btn.disabled = false; }
   });
 
   /* ---------- text-to-speech ---------- */
@@ -191,6 +204,7 @@
 
   /* ---------- Tech Word: KV cache animation ---------- */
   (() => {
+    if (!$("#kv")) return;
     const toks = D.tokens;
     const elT = $("#kv-tokens"), elK = $("#kv-k"), elV = $("#kv-v"), cap = $("#kv-caption");
     let step = 0, timer = null, naive = 0, cached = 0;
@@ -253,30 +267,71 @@
     once.observe($("#kv"));
   })();
 
+  /* ---------- Tech Word: generic step-through animation ---------- */
+  (() => {
+    const stage = $("#steps");
+    if (!stage) return;
+    const steps = D.steps, chips = $$(".step-chip", stage), cap = $("#steps-caption"), playBtn = $("#steps-play");
+    let i = -1, timer = null;
+    const capFor = (k) => `<b>${k + 1}. ${esc(steps[k].label)}</b> ${esc(steps[k].caption)}`;
+    function fit() {
+      const probe = cap.cloneNode(false);
+      probe.removeAttribute("id");
+      probe.style.cssText = `position:absolute;visibility:hidden;width:${cap.clientWidth}px;min-height:0;margin:0`;
+      cap.parentNode.appendChild(probe);
+      let h = 0;
+      for (const html of ["Press play ▶", ...steps.map((_, k) => capFor(k))]) { probe.innerHTML = html; h = Math.max(h, probe.getBoundingClientRect().height); }
+      probe.remove();
+      cap.style.minHeight = `${Math.ceil(h)}px`;
+    }
+    fit();
+    window.addEventListener("resize", () => setTimeout(fit, 150));
+    if (document.fonts) document.fonts.ready.then(fit);
+    function show() {
+      chips.forEach((c, k) => { c.classList.toggle("now", k === i); c.classList.toggle("seen", k < i); });
+      cap.innerHTML = i < 0 ? "Press play ▶" : capFor(i);
+    }
+    function stop() { clearInterval(timer); timer = null; playBtn.textContent = i >= steps.length - 1 ? "▶ Replay" : "▶ Play"; }
+    function tick() { if (i >= steps.length - 1) { stop(); return; } i++; show(); }
+    playBtn.addEventListener("click", () => {
+      if (timer) { stop(); return; }
+      if (i >= steps.length - 1) i = -1;
+      playBtn.textContent = "⏸ Pause"; tick(); timer = setInterval(tick, 3200);
+    });
+    $("#steps-reset").addEventListener("click", () => { stop(); i = -1; show(); playBtn.textContent = "▶ Play"; });
+    chips.forEach((c, k) => c.addEventListener("click", () => { stop(); i = k; show(); }));
+    const once = new IntersectionObserver((es) => {
+      if (es[0].isIntersecting && !timer && i < 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches) { playBtn.click(); once.disconnect(); }
+    }, { threshold: 0.6 });
+    once.observe(stage);
+  })();
+
   /* ---------- Interview Arena ---------- */
   const ivA = $("#iv-answer");
-  ivA.addEventListener("input", () => { $("#iv-count").textContent = `${words(ivA.value)} words`; });
+  if (ivA) ivA.addEventListener("input", () => { $("#iv-count").textContent = `${words(ivA.value)} words`; });
   function showInterview() {
     const g = D.interview;
+    $("#iv-model").dataset.locked = "false";
+    ivA.readOnly = true;
+    $("#iv-form button").disabled = true;
+    if (!g) { $("#iv-saved").hidden = false; return; }  // no grader until P3: just unlock the model answer
     $("#iv-result").hidden = false;
     $("#iv-stars").innerHTML = Array.from({ length: 5 }, (_, i) => `<span class="${i < g.score ? "" : "off"}">⭐</span>`).join("") + ` <b>${g.score}/5</b>`;
     $("#iv-missed").innerHTML = g.missed.map((m) => `<li>${esc(m)}</li>`).join("");
     $("#iv-nice").textContent = `✨ ${g.nice}`;
-    $("#iv-model").dataset.locked = "false";
-    ivA.readOnly = true;
-    $("#iv-form button").disabled = true;
   }
-  $("#iv-form").addEventListener("submit", (ev) => {
+  if (ivA) $("#iv-form").addEventListener("submit", (ev) => {
     ev.preventDefault();
     if (words(ivA.value) < 15) { ivA.focus(); ivA.placeholder = "Write at least 15 words first — then the model answer unlocks!"; ivA.value && alert("Write at least 15 words first 🙂"); return; }
-    state.ivAnswer = ivA.value; markDone("interview"); setPoints("interview", (D.interview.score / 5) * MAX.interview);
+    state.ivAnswer = ivA.value; markDone("interview"); setPoints("interview", D.interview ? (D.interview.score / 5) * MAX.interview : MAX.interview);
     showInterview();
   });
-  if (state.done.interview) { ivA.value = state.ivAnswer || ""; showInterview(); }
+  if (ivA && state.done.interview) { ivA.value = state.ivAnswer || ""; showInterview(); }
 
   /* ---------- Read-Aloud recorder ---------- */
   (() => {
     const btn = $("#rec-btn"), timeEl = $("#rec-time"), audio = $("#rec-audio"), msg = $("#rec-msg");
+    if (!btn) return;
     let rec = null, chunks = [], t0 = 0, tick = null;
     const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
     function stumbles() {

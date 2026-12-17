@@ -566,3 +566,18 @@ textarea:focus, input[type=text]:focus { outline: none; box-shadow: 0 0 0 4px va
   .secnav, #confetti, .btn, .rec { display: none !important; }
   .card { box-shadow: none; break-inside: avoid; }
 }
+
+/* ---------- P2: generic step-through Tech animation ---------- */
+.steps-row { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }
+.step-chip { font: 600 .82rem/1.2 var(--head); padding: 6px 10px; border-radius: 999px; border: 2px solid rgba(255,255,255,.35); color: rgba(255,255,255,.6); transition: background .3s, color .3s, border-color .3s; }
+.step-chip b { display: inline-grid; place-items: center; width: 1.3em; height: 1.3em; border-radius: 50%; background: rgba(255,255,255,.2); margin-right: 4px; font-size: .75rem; }
+.step-chip.seen { color: var(--white); border-color: var(--teal, #2ec4b6); }
+.step-chip.now { background: var(--sun); color: var(--ink); border-color: var(--sun); box-shadow: 0 0 0 4px rgba(255, 210, 63, .35); }
+.step-chip.now b { background: var(--ink); color: var(--sun); }
+
+/* ---------- P2: Tumne poocha tha ---------- */
+.c-asked { background: var(--pink-soft); }
+.c-asked .label { background: var(--coral); }
+.asked-q { font: 600 1.05rem/1.4 var(--hand, var(--head)); background: var(--white); border: 2px dashed var(--ink); border-radius: 14px; padding: 8px 12px; display: inline-block; }
+.c-asked .para::first-letter { float: none; font: inherit; background: none; border: 0; padding: 0; margin: 0; }
+.wish-msg.err { color: var(--coral); }
