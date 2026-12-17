@@ -1,7 +1,8 @@
 """`readout daily`: the 21:00 job (P5).
 
-  gate      the timer fires at 14:00 and 15:30 UTC; only the one that is 21:00 local for that date runs
-            (schedule.edition_due). Nothing happens unless armed (`readout automation arm`).
+  gate      the timer fires at 14:00, 15:30 and 17:00 UTC; the slot that is 21:00 local for that date runs
+            (schedule.slot). The one at 22:30 local is a same-night catch-up: it runs only if that date's
+            run did not complete (downtime), else it skips at once. Nothing happens unless armed.
   catch-up  commit + push any score summary the app wrote but could not commit (commit 3)
   generate  first model, one retry with the next model, then the lite fallback: an edition is never missed
   sunday    on Sundays: report card + mega-quiz + cached OpenAI cover
@@ -61,6 +62,11 @@ def _load(st: Store, day: date) -> tuple[Edition, str | None] | None:
     return Edition.model_validate(c if isinstance(c, dict) else as_json(c)), row.get("content_model")
 
 
+def completed(day: date) -> bool:
+    """Did a daily run for this edition date finish without failures? (data/status.json completed_runs)"""
+    return day.isoformat() in (alerts.read_status().get("completed_runs") or {})
+
+
 def catch_up_scores(g: gitflow.Git, summary_dir: Path) -> list[str]:
     """Commit 3 for any score summary not yet in public/scores (app thread failed, or was disarmed)."""
     done = []
@@ -76,15 +82,20 @@ def run(*, now: datetime | None = None, day: date | None = None, dry_run: bool =
         llm_transport: Any = None, todoist_transport: todoist.Transport | None = None,
         image_transport: Any = None, render: bool = True, summary_dir: Path | None = None) -> Report:
     now = now or datetime.now(timezone.utc)
-    scheduled = day is None
-    if scheduled:
-        day = schedule.edition_due(now)
-        if day is None:
+    mode = "manual"
+    if day is None:
+        sl = schedule.slot(now)
+        if sl is None:
             r = Report(None, action="skip")
-            r.notes.append(f"not run_at local time at {now:%Y-%m-%d %H:%M} UTC")
+            r.notes.append(f"not run_at or catch-up local time at {now:%Y-%m-%d %H:%M} UTC")
+            return r
+        day, mode = sl
+        if mode == "catchup" and completed(day):
+            r = Report(day, action="skip")
+            r.notes.append(f"catch-up: the {day} run already completed")
             return r
     assert day is not None
-    rep = Report(day)
+    rep = Report(day, action="catch-up" if mode == "catchup" else "run")
     is_armed = alerts.armed()
     if dry_run:
         return _plan(rep, day, now, is_armed, store, git)
@@ -114,7 +125,10 @@ def run(*, now: datetime | None = None, day: date | None = None, dry_run: bool =
     finally:
         fcntl.flock(lockf, fcntl.LOCK_UN)
         lockf.close()
-        alerts.update_status({"armed": True, "last_run": {"at": now.isoformat(timespec="seconds"),
+        patch: dict[str, Any] = {}
+        if rep.ok and rep.action in ("run", "catch-up"):
+            patch["completed_runs"] = {day.isoformat(): datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        alerts.update_status({**patch, "armed": True, "last_run": {"at": now.isoformat(timespec="seconds"),
                                                           "finished": datetime.now(timezone.utc).isoformat(
                                                               timespec="seconds"), **rep.as_dict()},
                               "next_runs_utc": [t.isoformat() for t in schedule.next_runs(now)]})

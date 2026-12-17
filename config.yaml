@@ -71,13 +71,14 @@ secrets:
   github_token:     {env: READOUT_GITHUB_TOKEN,     gsm: readout-github-token}
   edition_token:    {env: READOUT_EDITION_TOKEN,    gsm: readout_edition_token}
 
-# Automation (P5). A systemd user timer fires at 14:00 and 15:30 UTC; `readout daily` runs only when it is
+# Automation (P5). A systemd user timer fires at 14:00, 15:30 and 17:00 UTC; `readout daily` runs only when it is
 # run_at in Nadeem's local timezone for that date (see timezone_schedule), so the ICT->IST switch on
 # 21 Dec 2026 needs no edit. Nothing runs, commits or pushes until `readout automation arm`.
 automation:
   run_at: "21:00"
-  window_minutes: 45          # accept a late timer start up to 21:44 local
-  fire_utc: ["14:00", "15:30"]
+  window_minutes: 45          # accept a late timer start up to 21:44 local (catch-up: 22:30-23:14)
+  catchup_at: "22:30"         # same-night catch-up, only if that date's run did not complete
+  fire_utc: ["14:00", "15:30", "17:00"]
   repo: "."                   # git repo the public files are committed to
   remote: origin
   branch: main

@@ -1,9 +1,10 @@
 """When does the daily job run? 21:00 in Nadeem's local timezone *for that date*.
 
-The server clock is UTC. A systemd user timer fires at every candidate UTC time (14:00 = 21:00 ICT,
-15:30 = 21:00 IST); `edition_due(now)` accepts exactly one of them per day. Until 2026-12-20 the zone is
-Asia/Bangkok, from 2026-12-21 Asia/Kolkata (config.timezone_schedule), so on 20 Dec only 14:00 UTC
-runs and from 21 Dec only 15:30 UTC runs - no edit needed on the switch day.
+The server clock is UTC. A systemd user timer fires at every candidate UTC time; `slot(now)` maps each
+firing to (date, "main") at 21:00 local, (date, "catchup") at 22:30 local, or None. Until 2026-12-20 the
+zone is Asia/Bangkok (14:00 UTC main, 15:30 UTC catch-up), from 2026-12-21 Asia/Kolkata (15:30 UTC main,
+17:00 UTC catch-up), from config.timezone_schedule - no edit needed on the switch day. A catch-up only
+runs if that date's daily run did not complete (daily.run checks data/status.json).
 """
 
 from __future__ import annotations
@@ -16,8 +17,9 @@ from .config import load_config, local_tz
 
 def settings(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     a = (cfg or load_config()).get("automation") or {}
-    return {"run_at": a.get("run_at", "21:00"), "window_minutes": int(a.get("window_minutes", 45)),
-            "fire_utc": list(a.get("fire_utc") or ["14:00", "15:30"])}
+    return {"run_at": a.get("run_at", "21:00"), "catchup_at": a.get("catchup_at", "22:30"),
+            "window_minutes": int(a.get("window_minutes", 45)),
+            "fire_utc": list(a.get("fire_utc") or ["14:00", "15:30", "17:00"])}
 
 
 def _hm(s: str) -> time:
@@ -25,11 +27,11 @@ def _hm(s: str) -> time:
     return time(int(h), int(m))
 
 
-def edition_due(now_utc: datetime, cfg: dict[str, Any] | None = None) -> date | None:
-    """The edition date to generate at `now_utc`, or None if it is not run_at (+window) locally."""
+def slot(now_utc: datetime, cfg: dict[str, Any] | None = None) -> tuple[date, str] | None:
+    """(edition date, "main" | "catchup") for a firing at now_utc, or None if it is neither window."""
     cfg = cfg or load_config()
     s = settings(cfg)
-    run_at, window = _hm(s["run_at"]), timedelta(minutes=s["window_minutes"])
+    window = timedelta(minutes=s["window_minutes"])
     if now_utc.tzinfo is None:
         now_utc = now_utc.replace(tzinfo=timezone.utc)
     base = now_utc.astimezone(timezone.utc).date()
@@ -38,10 +40,17 @@ def edition_due(now_utc: datetime, cfg: dict[str, Any] | None = None) -> date | 
         local = now_utc.astimezone(tz)
         if local.date() != d:
             continue
-        start = datetime.combine(d, run_at, tzinfo=tz)
-        if start <= local < start + window:
-            return d
+        for mode, hm in (("main", s["run_at"]), ("catchup", s["catchup_at"])):
+            start = datetime.combine(d, _hm(hm), tzinfo=tz)
+            if start <= local < start + window:
+                return d, mode
     return None
+
+
+def edition_due(now_utc: datetime, cfg: dict[str, Any] | None = None) -> date | None:
+    """The edition date whose MAIN (21:00 local) run is at now_utc, else None."""
+    sl = slot(now_utc, cfg)
+    return sl[0] if sl and sl[1] == "main" else None
 
 
 def local_fire_utc(d: date, cfg: dict[str, Any] | None = None) -> datetime:

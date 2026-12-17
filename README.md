@@ -84,10 +84,23 @@ P5 (automation):
 .venv/bin/python -m readout sunday --date D [--no-cover]     # rebuild a Sunday special by hand
 ```
 
-- Timer: `deploy/systemd/readout-daily.{service,timer}` (copied to `~/.config/systemd/user/`). It fires at 14:00 and
-  15:30 UTC. `readout daily` runs only when it is 21:00 (up to 21:44) local for that date, using the zone from
-  `timezone_schedule`. Up to 20 Dec 2026 that is the 14:00 slot (21:00 ICT). From 21 Dec it is the 15:30 slot
-  (21:00 IST). No edit is needed on the switch day. `Persistent=false`, so a missed slot is not replayed at boot.
+- Timer: `deploy/systemd/readout-daily.{service,timer}` (copied to `~/.config/systemd/user/`). It fires at 14:00,
+  15:30 and 17:00 UTC. `readout daily` maps each firing with `schedule.slot()` to the zone of that date
+  (`timezone_schedule`), which is deterministic and needs no edit on the switch day:
+
+  | Dates | Main run, 21:00-21:44 local | Catch-up, 22:30-23:14 local | Does nothing |
+  |---|---|---|---|
+  | up to 20 Dec 2026 (ICT, UTC+7) | 14:00 UTC | 15:30 UTC | 17:00 UTC |
+  | from 21 Dec 2026 (IST, UTC+5:30) | 15:30 UTC | 17:00 UTC | 14:00 UTC |
+
+  The catch-up is only for a main run that was missed (downtime) or failed. It runs only if that date is not in
+  `completed_runs` in `data/status.json`, which records each fully successful run, scheduled or manual. Otherwise
+  it skips at once without touching the LLM, git or Todoist. If it does run, the existing idempotency still holds:
+  - an existing edition is reused;
+  - unchanged public files make no commit;
+  - the Todoist task is found by its edition URL, so no duplicate is created.
+
+  `Persistent=false`, so a missed slot is not replayed at boot.
 - Flow:
   1. Score catch-up.
   2. Generate: first model, one retry with the next model, then lite (a forced lite run if even that fails).

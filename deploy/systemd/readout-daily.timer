@@ -1,9 +1,10 @@
 [Unit]
-Description=Daily Readout timer: 14:00 UTC (21:00 ICT) and 15:30 UTC (21:00 IST); the job runs only at 21:00 local
+Description=Daily Readout timer: 14:00/15:30/17:00 UTC; the job runs at 21:00 local, catch-up at 22:30 local only if missed
 
 [Timer]
 OnCalendar=*-*-* 14:00:00 UTC
 OnCalendar=*-*-* 15:30:00 UTC
+OnCalendar=*-*-* 17:00:00 UTC
 AccuracySec=30s
 Persistent=false
 Unit=readout-daily.service

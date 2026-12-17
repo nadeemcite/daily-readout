@@ -32,9 +32,9 @@ def at(s: str) -> datetime:
     ("2026-12-17T14:44", date(2026, 12, 17)),   # inside the 45-minute window
     ("2026-12-17T14:45", None),
     ("2026-12-17T13:59", None),
-    ("2026-12-17T15:30", None),                 # 22:30 ICT
+    ("2026-12-17T15:30", None),                 # 22:30 ICT is catch-up, not a main run
     ("2026-12-20T14:00", date(2026, 12, 20)),   # last ICT day: 14:00 UTC runs
-    ("2026-12-20T15:30", None),                 # ... 15:30 UTC does not
+    ("2026-12-20T15:30", None),                 # ... 15:30 UTC is only its catch-up
     ("2026-12-21T14:00", None),                 # first IST day: 19:30 IST, no
     ("2026-12-21T15:30", date(2026, 12, 21)),   # 21:00 IST
     ("2027-03-01T15:30", date(2027, 3, 1)),
@@ -50,8 +50,28 @@ def test_next_runs_cross_the_switch():
 
 def test_every_timer_slot_fires_exactly_once_per_day():
     for d in (date(2026, 12, 18), date(2026, 12, 20), date(2026, 12, 21), date(2027, 1, 5)):
-        hits = [hm for hm in ("14:00", "15:30") if schedule.edition_due(at(f"{d}T{hm}")) == d]
-        assert len(hits) == 1, (d, hits)
+        slots = [schedule.slot(at(f"{d}T{hm}")) for hm in schedule.settings()["fire_utc"]]
+        assert [s for s in slots if s] and all(s is None or s[0] == d for s in slots), (d, slots)
+        assert [s[1] for s in slots if s] == ["main", "catchup"], (d, slots)
+
+
+@pytest.mark.parametrize("now,want", [
+    ("2026-12-19T14:00", (date(2026, 12, 19), "main")),      # 21:00 ICT
+    ("2026-12-19T15:30", (date(2026, 12, 19), "catchup")),   # 22:30 ICT
+    ("2026-12-19T16:14", (date(2026, 12, 19), "catchup")),   # 23:14 ICT, last minute of the window
+    ("2026-12-19T16:15", None),
+    ("2026-12-19T17:00", None),                              # 00:00 ICT on the 20th: nothing
+    ("2026-12-20T14:00", (date(2026, 12, 20), "main")),
+    ("2026-12-20T15:30", (date(2026, 12, 20), "catchup")),
+    ("2026-12-20T17:00", None),
+    ("2026-12-21T14:00", None),                              # 19:30 IST: nothing
+    ("2026-12-21T15:30", (date(2026, 12, 21), "main")),      # 21:00 IST
+    ("2026-12-21T17:00", (date(2026, 12, 21), "catchup")),   # 22:30 IST
+    ("2026-12-21T17:44", (date(2026, 12, 21), "catchup")),   # 23:14 IST
+    ("2026-12-21T17:45", None),
+])
+def test_slot_main_and_catchup_across_the_switch(now, want):
+    assert schedule.slot(at(now)) == want
 
 
 def test_timer_unit_matches_config():
@@ -270,7 +290,7 @@ def world(st, repo, tmp_path, monkeypatch):  # noqa: F811
 def test_daily_disarmed_and_off_schedule_do_nothing(world):
     st, g, _ = world
     fake, td = Fake(), FakeTodoist()
-    r = daily.run(now=at("2026-12-18T15:30"), store=st, git=g, llm_transport=fake, todoist_transport=td)
+    r = daily.run(now=at("2026-12-18T17:00"), store=st, git=g, llm_transport=fake, todoist_transport=td)
     assert r.action == "skip" and fake.calls == []
     r = daily.run(now=at("2026-12-18T14:00"), store=st, git=g, llm_transport=fake, todoist_transport=td)
     assert r.action == "disarmed" and fake.calls == [] and td.calls == [] and g.unpushed() == 0
@@ -417,3 +437,71 @@ def test_sample_editions_untouched():
     for d in ("2026-12-16", "2026-12-20"):
         raw = (ROOT / f"content/editions/{d}.json").read_text()
         assert "cover_image" not in raw
+
+
+# ---------------------------------------------------------------- same-night catch-up
+def _posts(td):
+    return len([c for c in td.calls if c[:2] == ("POST", "/tasks")])
+
+
+@pytest.mark.parametrize("day,main_at,catch_at", [
+    (date(2026, 12, 19), "2026-12-19T14:00", "2026-12-19T15:30"),   # ICT
+    (date(2026, 12, 20), "2026-12-20T14:00", "2026-12-20T15:30"),   # ICT, last day
+    (date(2026, 12, 21), "2026-12-21T15:30", "2026-12-21T17:00"),   # IST, first day
+])
+def test_catchup_skips_when_main_run_completed(world, day, main_at, catch_at):
+    st, g, bare = world
+    alerts.set_armed(True)
+    fake, td = Fake(), FakeTodoist()
+    r = daily.run(now=at(main_at), store=st, git=g, llm_transport=fake, todoist_transport=td, render=False)
+    assert r.ok and r.action == "run" and r.day == day, r.steps
+    assert day.isoformat() in alerts.read_status()["completed_runs"]
+    n_calls, n_log = len(fake.calls), len(_git(bare, "log", "--format=%s", "main").splitlines())
+    c = daily.run(now=at(catch_at), store=st, git=g, llm_transport=fake, todoist_transport=td, render=False)
+    assert c.action == "skip" and c.day == day and c.steps == {} and "already completed" in c.notes[0]
+    assert len(fake.calls) == n_calls and _posts(td) == 1
+    assert len(_git(bare, "log", "--format=%s", "main").splitlines()) == n_log == 3
+
+
+@pytest.mark.parametrize("day,catch_at", [
+    (date(2026, 12, 19), "2026-12-19T15:30"),
+    (date(2026, 12, 20), "2026-12-20T15:30"),
+    (date(2026, 12, 21), "2026-12-21T17:00"),
+])
+def test_catchup_runs_once_when_main_was_missed(world, day, catch_at):
+    st, g, bare = world
+    alerts.set_armed(True)
+    fake, td = Fake(), FakeTodoist()
+    c = daily.run(now=at(catch_at), store=st, git=g, llm_transport=fake, todoist_transport=td, render=False)
+    assert c.ok and c.action == "catch-up" and c.day == day, c.steps
+    assert c.steps["push"] == "pushed" and c.steps["todoist"].startswith("created")
+    assert day.isoformat() in alerts.read_status()["completed_runs"]
+    # a second firing in the same window (or a manual rerun) changes nothing
+    c2 = daily.run(now=at(catch_at), store=st, git=g, llm_transport=fake, todoist_transport=td, render=False)
+    assert c2.action == "skip"
+    r3 = daily.run(day=day, store=st, git=g, llm_transport=fake, todoist_transport=td, render=False)
+    assert r3.steps["commit1"].startswith("unchanged") and r3.steps["todoist"] == "exists"
+    assert _posts(td) == 1 and len(_git(bare, "log", "--format=%s", "main").splitlines()) == 3
+
+
+def test_catchup_retries_after_a_failed_main_run(world):
+    st, g, bare = world
+    alerts.set_armed(True)
+    g.remote = "nowhere"
+    td = FakeTodoist()
+    r = daily.run(now=at("2026-12-21T15:30"), store=st, git=g, llm_transport=Fake(), todoist_transport=td,
+                  render=False)
+    assert not r.ok and "2026-12-21" not in (alerts.read_status().get("completed_runs") or {})
+    g.remote = "origin"
+    c = daily.run(now=at("2026-12-21T17:00"), store=st, git=g, llm_transport=Fake(), todoist_transport=td,
+                  render=False)
+    assert c.ok and c.action == "catch-up" and c.steps["push"] == "pushed", c.steps
+    assert c.steps["commit1"].startswith("unchanged") and _posts(td) == 1
+    assert len(_git(bare, "log", "--format=%s", "main").splitlines()) == 3
+
+
+def test_catchup_disarmed_does_nothing(world):
+    st, g, _ = world
+    fake, td = Fake(), FakeTodoist()
+    r = daily.run(now=at("2026-12-21T17:00"), store=st, git=g, llm_transport=fake, todoist_transport=td)
+    assert r.action == "disarmed" and fake.calls == [] and td.calls == [] and g.unpushed() == 0
