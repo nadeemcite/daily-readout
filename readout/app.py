@@ -1,4 +1,4 @@
-"""FastAPI app: the static site behind edition-link auth, plus the API.
+"""FastAPI app: the static site behind Sign in with Google, plus the API.
 
   GET  /api/state     stored answers, grades, submit result, live streak (hydrates the page)
   POST /api/response  one section's answer -> validated, scored/graded, upserted (one per edition item)
@@ -6,7 +6,7 @@
   POST /api/read      Read-Aloud recording (raw audio body) -> speech-to-text -> stumbled words
   POST /api/submit    "I'm done": total score, streak, badges, spaced repetition, commit-3 hook
   POST /api/wish      Curiosity Inbox (P2)
-Everything except /healthz and /assets/ needs the edition token (auth.py)."""
+Everything except /healthz, /assets/, /login and /auth/* needs a Google sign-in (auth.py)."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ app = FastAPI(title="Daily Readout", docs_url=None, redoc_url=None)
 async def cache_headers(request: Request, call_next):
     resp = await call_next(request)
     ctype = resp.headers.get("content-type", "")
-    if ctype.startswith("text/html"):
+    if ctype.startswith("text/html") and resp.headers.get("Cache-Control") != "no-store":
         resp.headers["Cache-Control"] = "no-cache"  # always revalidate pages
     elif request.url.path.startswith("/assets/") and request.url.query.startswith("v="):
         resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"  # URL changes when content does
@@ -391,24 +391,25 @@ async def api_submit(request: Request) -> JSONResponse:
     return JSONResponse({"ok": True, "summary": summary})
 
 
-# ---------------------------------------------------------------- auth (edition token -> cookie)
-LOCKED_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>Roz ka Akhbaar · locked</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f1e6;color:#2b2622;
-font:17px/1.5 Georgia,serif}main{max-width:26rem;padding:2rem;text-align:center}
-h1{font-size:1.6rem;margin:.4rem 0}p{color:#5d544c}.lock{font-size:2.6rem}</style></head>
-<body><main><div class="lock">🔒</div><h1>This paper is delivered by hand</h1>
-<p>Open today's edition from the link in your Todoist task. That link unlocks this browser for a few months.</p>
-</main></body></html>"""
-AUTH_FAILS = RateLimiter(((10, 600), (50, 86400)))  # bad tokens per client
+# ---------------------------------------------------------------- auth (Sign in with Google -> session cookie)
+AUTH_FAILS = RateLimiter(((10, 600), (50, 86400)))  # bad script tokens / failed sign-ins per client
+NO_STORE = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
 
 
-def _locked(request: Request, code: int = 401) -> HTMLResponse | JSONResponse:
-    if request.url.path.startswith("/api/"):
-        return JSONResponse({"ok": False, "error": "locked: open the edition link first" if code == 401 else
-                             "too many attempts"}, status_code=code)
-    return HTMLResponse(LOCKED_HTML, status_code=code, headers={"Cache-Control": "no-store"})
+def _html(body: str, code: int = 200) -> HTMLResponse:
+    return HTMLResponse(body, status_code=code, headers=NO_STORE)
+
+
+def _to_login(request: Request) -> HTMLResponse | JSONResponse | RedirectResponse:
+    path = request.url.path
+    if path.startswith("/api/") or "application/json" in request.headers.get("accept", ""):
+        return JSONResponse({"ok": False, "error": "sign in required", "login": "/login"}, status_code=401,
+                            headers=NO_STORE)
+    if request.method in ("GET", "HEAD"):
+        nxt = auth.safe_next(path + ("?" + request.url.query if request.url.query else ""))
+        loc = "/login" + ("?" + urlencode({"next": nxt}) if nxt != "/" else "")
+        return RedirectResponse(loc, status_code=302, headers=NO_STORE)
+    return _html(auth.login_page(), 401)
 
 
 def _same_origin(request: Request) -> bool:
@@ -419,6 +420,14 @@ def _same_origin(request: Request) -> bool:
     return urlsplit(origin).netloc == host
 
 
+def _set_cookie(resp: Any, name: str, value: str, max_age: int, path: str = "/") -> None:
+    resp.set_cookie(name, value, max_age=max_age, httponly=True, secure=True, samesite="lax", path=path)
+
+
+def signed_in(request: Request) -> str | None:
+    return auth.session_email(request.cookies.get(auth.cookie_name()))
+
+
 @app.middleware("http")
 async def edition_auth(request: Request, call_next):
     path = request.url.path
@@ -426,25 +435,80 @@ async def edition_auth(request: Request, call_next):
         return _bad("cross-site request refused", 403)
     if auth.is_public(path) or not auth.enforced():
         return await call_next(request)
-    if auth.check_cookie(request.cookies.get(auth.cookie_name())):
+    if signed_in(request):
         return await call_next(request)
+    given = auth.header_token(request.headers)  # local scripts only; browsers sign in with Google
+    if given:
+        ip = client_ip(request)
+        if AUTH_FAILS.over(ip):
+            return JSONResponse({"ok": False, "error": "too many attempts"}, status_code=429)
+        if auth.check_token(given):
+            return await call_next(request)
+        AUTH_FAILS.allow(ip)
+    return _to_login(request)
+
+
+@app.api_route("/login", methods=["GET", "HEAD"])
+def login(request: Request, next: str | None = None, error: str | None = None):  # noqa: A002
+    nxt = auth.safe_next(next)
+    if signed_in(request):
+        return RedirectResponse(nxt, status_code=302, headers=NO_STORE)
+    msg = {"state": "That sign-in link expired or was not started here. Please try again.",
+           "google": "Google sign-in did not finish. Please try again.",
+           "config": "Google sign-in is not configured on the server yet."}.get(error or "")
+    return _html(auth.login_page(nxt, msg))
+
+
+@app.api_route("/auth/google", methods=["GET", "HEAD"])
+def auth_google(next: str | None = None):  # noqa: A002
+    started = auth.start(next)
+    if started is None:
+        return RedirectResponse("/login?error=config", status_code=302, headers=NO_STORE)
+    url, state_cookie = started
+    resp = RedirectResponse(url, status_code=302, headers=NO_STORE)
+    _set_cookie(resp, auth.STATE_COOKIE, state_cookie, auth.STATE_TTL, path="/auth/google")
+    return resp
+
+
+@app.api_route("/auth/google/callback", methods=["GET", "HEAD"])
+async def auth_google_callback(request: Request, code: str | None = None, state: str | None = None,
+                               error: str | None = None):
     ip = client_ip(request)
     if AUTH_FAILS.over(ip):
-        return _locked(request, 429)
-    given = auth.request_token(request.headers, request.query_params)
-    if not given or not auth.check_token(given):
-        if given:
-            AUTH_FAILS.allow(ip)  # count the failure
-        return _locked(request)
-    if request.method == "GET" and "t" in request.query_params and not path.startswith("/api/"):
-        rest = [(k, v) for k, v in request.query_params.multi_items() if k != "t"]
-        resp = RedirectResponse(path + ("?" + urlencode(rest) if rest else ""), status_code=303)
-        resp.set_cookie(auth.cookie_name(), auth.cookie_value() or "", max_age=auth.cookie_max_age(),
-                        httponly=True, secure=True, samesite="lax", path="/")
-        resp.headers["Cache-Control"] = "no-store"
-        resp.headers["Referrer-Policy"] = "no-referrer"
-        return resp
-    return await call_next(request)  # header token (scripts)
+        return _html(auth.login_page(error="Too many attempts. Please wait a few minutes."), 429)
+    nxt = auth.check_state(state, request.cookies.get(auth.STATE_COOKIE))
+    if nxt is None:
+        AUTH_FAILS.allow(ip)
+        resp = RedirectResponse("/login?error=state", status_code=302, headers=NO_STORE)
+    elif error or not code:
+        resp = RedirectResponse("/login?error=google", status_code=302, headers=NO_STORE)
+    else:
+        try:
+            info = await run_in_threadpool(auth.exchange, code)
+        except auth.OAuthError:
+            info = None
+        if info is None:
+            resp = RedirectResponse("/login?error=google", status_code=302, headers=NO_STORE)
+        elif not auth.allowed(info):
+            AUTH_FAILS.allow(ip)
+            resp = _html(auth.denied_page(info.get("email") or None), 403)
+            resp.delete_cookie(auth.cookie_name(), path="/", secure=True, httponly=True, samesite="lax")
+        else:
+            value = auth.session_value(info["email"])
+            if not value:
+                resp = RedirectResponse("/login?error=config", status_code=302, headers=NO_STORE)
+            else:
+                resp = RedirectResponse(nxt, status_code=302, headers=NO_STORE)
+                _set_cookie(resp, auth.cookie_name(), value, auth.cookie_max_age())
+    resp.delete_cookie(auth.STATE_COOKIE, path="/auth/google", secure=True, httponly=True, samesite="lax")
+    return resp
+
+
+@app.api_route("/auth/logout", methods=["GET", "HEAD"])
+def auth_logout():
+    resp = RedirectResponse("/login", status_code=302, headers=NO_STORE)
+    resp.delete_cookie(auth.cookie_name(), path="/", secure=True, httponly=True, samesite="lax")
+    return resp
 
 
 SITE.mkdir(parents=True, exist_ok=True)

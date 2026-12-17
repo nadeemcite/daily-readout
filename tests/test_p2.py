@@ -365,12 +365,12 @@ def test_auth_plumbing(monkeypatch):
     assert not auth.check_token(None, "abc") and not auth.check_token("abc", "")
     assert auth.token_hash("abc") == auth.token_hash("abc") != auth.token_hash("abd")
     assert auth.enforced() is True  # P3: enforced
-    auth.edition_token.cache_clear()
+    auth.clear_caches()
     monkeypatch.setenv("READOUT_EDITION_TOKEN", "t0k3n")
     try:
         assert auth.edition_token() == "t0k3n" and auth.check_token("t0k3n")
     finally:
-        auth.edition_token.cache_clear()
+        auth.clear_caches()
 
 
 # ---------------------------------------------------------------- fonts

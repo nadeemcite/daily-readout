@@ -6,14 +6,26 @@ TEST_TOKEN = "test-edition-token-not-real"
 AUTH = {"X-Readout-Token": TEST_TOKEN}
 
 
+TEST_CLIENT_ID = "1234567890-testclientidnotreal.apps.googleusercontent.com"
+TEST_CLIENT_SECRET = "test-client-secret-not-real"
+TEST_SESSION_SECRET = "test-session-secret-not-real"
+
+
 @pytest.fixture(autouse=True)
 def _edition_token(monkeypatch):
-    from readout import auth
+    """Synthetic edition token + Google OAuth client + session key; Secret Manager is never called."""
+    from readout import auth, secrets
 
     monkeypatch.setenv("READOUT_EDITION_TOKEN", TEST_TOKEN)
-    auth.edition_token.cache_clear()
+    monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", TEST_CLIENT_ID)
+    monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_SECRET", TEST_CLIENT_SECRET)
+    monkeypatch.setenv("READOUT_SESSION_SECRET", TEST_SESSION_SECRET)
+    for k in ("PUBLIC_BASE_URL", "READOUT_ALLOWED_EMAILS"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(secrets, "_from_gsm", lambda name: None)
+    auth.clear_caches()
     yield
-    auth.edition_token.cache_clear()
+    auth.clear_caches()
 
 
 @pytest.fixture(autouse=True)

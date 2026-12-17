@@ -70,61 +70,59 @@ def n_responses(st):
     return st.val("SELECT COUNT(*) FROM responses")
 
 
-# ---------------------------------------------------------------- auth
-def test_unauthenticated_gets_locked_page_and_401():
-    c = TestClient(appmod.app)
+# ---------------------------------------------------------------- auth (Google sign-in; see test_oauth.py)
+def test_unauthenticated_is_sent_to_login():
+    c = TestClient(appmod.app, base_url="https://testserver", follow_redirects=False)
     r = c.get("/e/2026-12-16/")
-    assert r.status_code == 401 and "delivered by hand" in r.text and "meticulous" not in r.text.lower()
-    assert c.get("/").status_code == 401  # index lists words: gated too
-    assert c.get("/api/state?date=2026-12-16").json()["ok"] is False
-    assert c.get("/api/state?date=2026-12-16").status_code == 401
+    assert r.status_code == 302 and r.headers["location"] == "/login?next=%2Fe%2F2026-12-16%2F"
+    assert "meticulous" not in r.text.lower()
+    assert c.get("/").status_code == 302  # index lists words: gated too
+    r = c.get("/api/state?date=2026-12-16")
+    assert r.status_code == 401 and r.json()["ok"] is False and r.json()["login"] == "/login"
     for path in ("/api/response", "/api/grade", "/api/submit", "/api/wish", "/api/read"):
         assert c.post(path, json={}).status_code == 401, path
     assert c.get("/healthz").status_code == 200
     assert c.get("/assets/js/edition.js").status_code == 200
+    assert c.get("/assets/css/fonts.css").status_code == 200  # the login page's fonts load signed out
+    assert c.get("/login").status_code == 200
 
 
-def test_bad_token_and_bad_cookie_denied():
-    c = TestClient(appmod.app, base_url="https://testserver")
-    assert c.get("/e/2026-12-16/?t=wrong").status_code == 401
-    assert c.get("/e/2026-12-16/", headers={"X-Readout-Token": TEST_TOKEN + "x"}).status_code == 401
-    c.cookies.set(auth.cookie_name(), "0" * 64)
-    assert c.get("/e/2026-12-16/").status_code == 401
-
-
-def test_token_link_sets_cookie_and_redirects_to_clean_url():
+def test_token_query_no_longer_logs_in():
     c = TestClient(appmod.app, base_url="https://testserver", follow_redirects=False)
-    r = c.get(f"/e/2026-12-16/?t={TEST_TOKEN}&from=todoist")
-    assert r.status_code == 303 and r.headers["location"] == "/e/2026-12-16/?from=todoist"
-    sc = r.headers["set-cookie"].lower()
-    assert "httponly" in sc and "secure" in sc and "samesite=lax" in sc and "max-age=" in sc
-    assert TEST_TOKEN not in r.headers["set-cookie"] and TEST_TOKEN not in r.headers["location"]
-    assert c.get("/e/2026-12-16/").status_code == 200  # cookie now carries auth
-    assert c.get("/api/state?date=2026-12-16").status_code == 200
+    r = c.get(f"/e/2026-12-16/?t={TEST_TOKEN}")
+    assert r.status_code == 302 and r.headers["location"].startswith("/login")
+    assert "set-cookie" not in r.headers
+    assert c.get("/e/2026-12-16/", headers={"X-Readout-Token": TEST_TOKEN + "x"}).status_code == 302
+    c.cookies.set(auth.cookie_name(), "0" * 64)  # an old-style token-HMAC cookie is no longer valid
+    assert c.get("/e/2026-12-16/").status_code == 302
 
 
-def test_cookie_is_hmac_and_rotates_with_token():
-    v = auth.cookie_value()
-    assert v and len(v) == 64 and TEST_TOKEN not in v
-    assert auth.check_cookie(v) and not auth.check_cookie(auth.cookie_value("rotated"))
+def test_script_header_token_still_works():
+    c = TestClient(appmod.app, base_url="https://testserver")
+    assert c.get("/e/2026-12-16/", headers=AUTH).status_code == 200
+    assert c.get("/api/state?date=2026-12-16", headers=AUTH).status_code == 200
 
 
-def test_fails_closed_without_token(monkeypatch):
+def test_fails_closed_without_keys(monkeypatch):
     import functools
 
-    monkeypatch.setattr(auth, "edition_token", functools.lru_cache(maxsize=1)(lambda: None))
-    assert not auth.authenticated({}, {"t": ""}, {})
-    assert not auth.authenticated({"x-readout-token": "anything"}, {}, {auth.cookie_name(): ""})
-    assert TestClient(appmod.app).get("/e/2026-12-16/?t=anything").status_code == 401
+    monkeypatch.delenv("READOUT_SESSION_SECRET")
+    for f in ("edition_token", "client_secret"):
+        monkeypatch.setattr(auth, f, functools.lru_cache(maxsize=1)(lambda: None))
+    assert auth.session_key() is None and auth.session_value("nadeem.sajjad.1991@gmail.com") is None
+    assert auth.session_email("anything.deadbeef") is None and auth.start("/") is None
+    c = TestClient(appmod.app, base_url="https://testserver", follow_redirects=False)
+    assert c.get("/e/2026-12-16/", headers={"x-readout-token": "anything"}).status_code == 302
+    assert c.get("/auth/google").headers["location"] == "/login?error=config"
 
 
-def test_failed_auth_attempts_rate_limited(monkeypatch):
+def test_failed_script_tokens_rate_limited(monkeypatch):
     monkeypatch.setattr(appmod, "AUTH_FAILS", appmod.RateLimiter(((10, 600),)))
-    c = TestClient(appmod.app)
+    c = TestClient(appmod.app, follow_redirects=False)
     h = {"cf-connecting-ip": "203.0.113.50"}
-    codes = [c.get(f"/e/2026-12-16/?t=guess{i}", headers=h).status_code for i in range(11)]
+    codes = [c.get("/api/state?date=2026-12-16", headers={**h, "X-Readout-Token": f"guess{i}"}).status_code
+             for i in range(11)]
     assert codes == [401] * 10 + [429]
-    assert c.get(f"/e/2026-12-16/?t={TEST_TOKEN}", headers=h, follow_redirects=False).status_code == 429
     assert c.get("/e/2026-12-16/", headers={**AUTH, "cf-connecting-ip": "198.51.100.7"}).status_code == 200
 
 
@@ -134,14 +132,14 @@ def test_cross_site_post_refused():
     assert r.status_code == 403
 
 
-def test_link_command_hides_token_by_default(capsys):
+def test_link_command_never_has_a_token(capsys):
     from readout import cli
 
     assert cli.main(["link", "--date", "2026-12-18"]) == 0
     out = capsys.readouterr().out
     assert out.strip() == "https://read.devnadeem.com/e/2026-12-18/" and TEST_TOKEN not in out
-    assert cli.main(["link", "--date", "2026-12-18", "--with-token"]) == 0
-    assert capsys.readouterr().out.strip().endswith(f"?t={TEST_TOKEN}")
+    with pytest.raises(SystemExit):
+        cli.main(["link", "--date", "2026-12-18", "--with-token"])  # the token link is gone
 
 
 # ---------------------------------------------------------------- response API

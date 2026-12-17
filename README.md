@@ -30,15 +30,26 @@ P2 (generator):
 P3 (auth, answers, grading, score):
 
 ```bash
-.venv/bin/python -m readout link --date YYYY-MM-DD               # clean edition URL (no token)
-.venv/bin/python -m readout link --date YYYY-MM-DD --with-token  # adds ?t=… to stdout only; never paste into logs
+.venv/bin/python -m readout link --date YYYY-MM-DD               # clean edition URL (tokens never go in URLs)
 systemctl --user restart readout.service                         # after code changes (127.0.0.1:8410)
 ```
 
-Auth: every page and `/api/*` needs the edition token (Secret Manager `readout_edition_token`), except
-`/healthz` and `/assets/`. Opening `/e/<date>/?t=<token>` once sets an HttpOnly, Secure, SameSite=Lax cookie
-(an HMAC of the token, 180 days) and 303-redirects to the clean URL. Scripts can send `X-Readout-Token`.
-Bad tokens get a locked 401 page and are rate limited; cross-site POSTs are refused.
+Auth: Sign in with Google (OAuth 2.0 Authorization Code flow, `readout/auth.py`). Every page and `/api/*` needs a
+signed-in session, except `/healthz`, `/assets/`, `/favicon.ico`, `/robots.txt`, `/login` and `/auth/*`.
+- `GET /login` is the themed sign-in page. Signed-out pages 302 to `/login?next=<path>`; `/api/*` gets 401 JSON.
+- `GET /auth/google` 302s to Google (`scope=openid email profile`). The CSRF `state` and the `next` path (only
+  same-site relative paths: no `//`, scheme or backslash) are kept in a signed, HttpOnly cookie for 10 minutes.
+- `GET /auth/google/callback` (wired as `https://read.devnadeem.com/auth/google/callback`; env `PUBLIC_BASE_URL`
+  overrides the base) checks the state, exchanges the code, reads the OpenID userinfo, and requires
+  `email_verified` to be true and the email to be on the allowlist (env `READOUT_ALLOWED_EMAILS`, default Nadeem's
+  Gmail). Anyone else gets a 403 "access is restricted" page with a link to try another account.
+- On success, `readout_auth` is set: email + issued/expiry, HMAC-SHA256 signed, Secure, HttpOnly, SameSite=Lax,
+  180 days, with the expiry checked server-side. `GET /auth/logout` clears it.
+- Secrets: GSM `google_oauth_client_id`, `google_oauth_client_secret` (env `GOOGLE_OAUTH_CLIENT_ID` / `_SECRET`).
+  Signing key: env `READOUT_SESSION_SECRET`, else `readout_edition_token`, else derived from the client secret;
+  with none, nobody is signed in.
+- The old `?t=` link login is removed. Local scripts may still send `X-Readout-Token`; bad tokens are rate
+  limited. Cross-site POSTs are refused. There is no time lock: once signed in, every edition opens at any hour.
 
 API (all JSON, ≤16 KB):
 - `GET /api/state?date=` — stored answers and grades, submit summary, live streak and yesterday's score.
@@ -124,7 +135,8 @@ P5 (automation):
   A tech term that came from one of his wishes is left out.
 - Todoist (secret `todoist_token` = GSM `todist_api_key`, API v1):
   - content `📰 Reading Task` in his Inbox, label `reading`;
-  - description is the edition link with the login token;
+  - description is the clean edition link `https://read.devnadeem.com/e/<date>/` (no token; `link_with_token` is ignored, and older
+    tasks whose links carry `?t=` are still found as duplicates);
   - due 01:30 local the next day, plus a 22:30 reminder (best effort: needs Todoist Pro);
   - task ids are kept in `data/todoist.json`, and existing tasks are checked for the edition URL first.
 - Alerts are for Bob (Raghav relays). Nothing contacts Nadeem.

@@ -1,7 +1,8 @@
 """Todoist: one "📰 Reading Task" per edition in Nadeem's Inbox (API v1, token from secret todoist_token).
 
   content      "📰 Reading Task"
-  description  the edition link (with the login token when automation.todoist.link_with_token)
+  description  the clean edition link https://read.devnadeem.com/e/<date>/ (no token: the site uses Google sign-in;
+               automation.todoist.link_with_token is ignored)
   labels       ["reading"]
   due          01:30 local time the next day (zone of that date), sent as UTC due_datetime
   reminder     22:30 local the same evening, best effort (time reminders need Todoist Pro)
@@ -41,7 +42,7 @@ def settings(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     t = ((cfg or load_config()).get("automation") or {}).get("todoist") or {}
     return {"enabled": bool(t.get("enabled", True)), "content": t.get("content", "📰 Reading Task"),
             "label": t.get("label", "reading"), "due_local": t.get("due_local", "01:30"),
-            "reminder_local": t.get("reminder_local"), "link_with_token": bool(t.get("link_with_token", True))}
+            "reminder_local": t.get("reminder_local"), "link_with_token": False}
 
 
 def _http_transport(method: str, path: str, body: dict[str, Any] | None) -> dict[str, Any]:
@@ -115,14 +116,7 @@ def ensure_task(day: date, *, transport: Transport | None = None, dry_run: bool 
     s = settings()
     sp = state_path or STATE
     if link is None:
-        link = edition_url(day)
-        if s["link_with_token"]:
-            from .cli import edition_link
-
-            try:
-                link = edition_link(day, with_token=True)
-            except RuntimeError:
-                pass  # no token configured: plain link (the site still asks for the token)
+        link = edition_url(day)  # never a token: older tasks with ?t= still match find_existing by prefix
     body = payload(day, link)
     known = _state(sp).get(day.isoformat())
     if dry_run:

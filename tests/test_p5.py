@@ -116,12 +116,13 @@ def test_todoist_idempotent_and_token_masked():
     day = date(2026, 12, 18)
     fake = FakeTodoist()
     dry = todoist.ensure_task(day, transport=fake, dry_run=True)
-    assert fake.calls == [] and dry["payload"]["description"].endswith("?t=***")
+    assert fake.calls == [] and dry["payload"]["description"] == "https://read.devnadeem.com/e/2026-12-18/"
     assert "test-edition-token" not in json.dumps(dry)
     r1 = todoist.ensure_task(day, transport=fake)
     assert r1["action"] == "created" and r1["reminder"] == "set"
     posted = [c for c in fake.calls if c[:2] == ("POST", "/tasks")]
-    assert len(posted) == 1 and "?t=test-edition-token-not-real" in posted[0][2]["description"]
+    assert len(posted) == 1 and posted[0][2]["description"] == "https://read.devnadeem.com/e/2026-12-18/"
+    assert "?t=" not in json.dumps(posted) and "test-edition-token-not-real" not in json.dumps(fake.calls)
     r2 = todoist.ensure_task(day, transport=fake)
     assert r2 == {"action": "exists", "task_id": r1["task_id"], "source": "state"}
     todoist.STATE.unlink()  # state lost: the existing task is still found by its edition URL

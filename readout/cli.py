@@ -31,10 +31,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("wordbank-import", help="one-time, idempotent import of the Lafzi word bank + review log (read-only gh)")
     sub.add_parser("papers-sync", help="refresh content/papers.json from nadeemcite/research-papers")
     sub.add_parser("edition-token", help="create the readout_edition_token secret in Secret Manager if missing")
-    lk = sub.add_parser("link", help="print the edition link for a date (token only with --with-token)")
+    lk = sub.add_parser("link", help="print the clean edition link for a date (the site uses Google sign-in)")
     lk.add_argument("--date", help="YYYY-MM-DD (default: today)")
-    lk.add_argument("--with-token", action="store_true",
-                    help="include ?t=<token> (writes to stdout only; do not paste it into logs)")
     an = sub.add_parser("animate", help="P4: add animation fields to an existing edition (one model call), then render")
     an.add_argument("--date", help="YYYY-MM-DD (default: today)")
     an.add_argument("--no-render", action="store_true")
@@ -194,31 +192,15 @@ def _generate(a: argparse.Namespace) -> int:
     return 0
 
 
-def edition_link(day, *, with_token: bool = False) -> str:
-    from urllib.parse import quote
-
-    from . import auth
+def edition_link(day) -> str:
+    """The clean edition URL. Tokens never go in URLs: readers sign in with Google."""
     from .config import load_config
 
-    url = f"{load_config()['site']['base_url'].rstrip('/')}/e/{day.isoformat()}/"
-    if with_token:
-        tok = auth.edition_token()
-        if not tok:
-            raise RuntimeError("readout_edition_token is not configured")
-        url += f"?t={quote(tok, safe='')}"
-    return url
+    return f"{load_config()['site']['base_url'].rstrip('/')}/e/{day.isoformat()}/"
 
 
 def _link(a: argparse.Namespace) -> int:
-    day = _day(a.date)
-    try:
-        url = edition_link(day, with_token=a.with_token)
-    except RuntimeError as e:
-        print(f"link: FAILED - {e}", file=sys.stderr)
-        return 1
-    if a.with_token and sys.stdout.isatty():
-        print("(contains the edition token: share privately, never in logs)", file=sys.stderr)
-    sys.stdout.write(url + "\n")
+    sys.stdout.write(edition_link(_day(a.date)) + "\n")
     return 0
 
 

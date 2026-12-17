@@ -51,12 +51,15 @@ grading:
     max_audio_mb: 8
     usd_per_minute: 0.006
 
-# Edition-link token (secret edition_token). Opening /e/<date>/?t=<token> once sets an HttpOnly
-# cookie (an HMAC of the token, never the token itself) and redirects to the clean URL.
+# Sign in with Google (OAuth 2.0 code flow, readout/auth.py). Callback: <public_base_url>/auth/google/callback
+# (env PUBLIC_BASE_URL overrides). Allowlist: env READOUT_ALLOWED_EMAILS (comma-separated), default Nadeem's
+# address. Session cookie readout_auth: HMAC-SHA256 signed (env READOUT_SESSION_SECRET, else edition_token,
+# else derived from the client secret), HttpOnly, Secure, SameSite=Lax, 180 days, expiry checked server-side.
 auth:
   enforce: true
   cookie_name: "readout_auth"
   cookie_days: 180
+  public_base_url: "https://read.devnadeem.com"
 
 # Secret resolution: env var first, then Google Secret Manager (latest version).
 # Project: env READOUT_GCP_PROJECT / GOOGLE_CLOUD_PROJECT, else gcp_project below.
@@ -70,6 +73,8 @@ secrets:
   todoist_token:    {env: READOUT_TODOIST_TOKEN,    gsm: todist_api_key}   # sic
   github_token:     {env: READOUT_GITHUB_TOKEN,     gsm: readout-github-token}
   edition_token:    {env: READOUT_EDITION_TOKEN,    gsm: readout_edition_token}
+  google_client_id:     {env: GOOGLE_OAUTH_CLIENT_ID,     gsm: google_oauth_client_id}
+  google_client_secret: {env: GOOGLE_OAUTH_CLIENT_SECRET, gsm: google_oauth_client_secret}
 
 # Automation (P5). A systemd user timer fires at 14:00, 15:30 and 17:00 UTC; `readout daily` runs only when it is
 # run_at in Nadeem's local timezone for that date (see timezone_schedule), so the ICT->IST switch on
@@ -89,7 +94,7 @@ automation:
     label: reading
     due_local: "01:30"        # next day, local time
     reminder_local: "22:30"   # same evening; best effort (time reminders need Todoist Pro)
-    link_with_token: true     # the description link logs him in once; it is never logged or printed
+    link_with_token: false    # ignored: links are always the clean /e/<date>/ URL (Google sign-in)
   sunday:
     cover_model: "gpt-image-2"
     cover_size: "1024x1024"
