@@ -1,6 +1,30 @@
 # Daily Readout — "Roz ka Akhbaar"
 
-Daily kids-newspaper-style reading edition. See `Plan.md` and `docs/workflow.md`.
+Daily kids-newspaper-style reading edition. See `Plan.md`, `docs/workflow.md` and `docs/restructure-plan.md`.
+
+## Layout (since the restructure)
+
+- `frontend/`: Next.js app (archive `/`, edition `/e/<date>`, `/profile`). `npm run dev` with `BACKEND_URL=http://127.0.0.1:<api port>`.
+- `backend/`: FastAPI JSON API, sign-in, grading, the nightly generator. **All `readout` commands below run from `backend/`.**
+- Multi-user: any Google account can sign in. Each reader's answers, scores, streak and profile (name + `@username`)
+  are their own. Wishes, the word bank, Todoist and score commits are owner-only for now. Non-owners have daily caps
+  (`users.daily_caps` in `backend/config.yaml`).
+
+## Deploy
+
+```bash
+docker compose build                                   # readout-api + readout-web images
+systemctl --user restart readout-docker.service        # secrets -> tmpfs env, then compose up (Caddy on 127.0.0.1:8410)
+docker compose ps; docker compose logs -f api          # status / logs
+```
+
+The Cloudflare Tunnel points at `127.0.0.1:8410` (Caddy). Caddy sends `/api`, `/auth`, `/media`, `/assets`, `/login`
+and `/healthz` to the API (:8441) and everything else to Next (:8440). The nightly job stays on the host:
+`readout-daily.timer` runs `backend/.venv/bin/python -m readout daily` (Phonon model cache, git hook, gcloud).
+Rollback to the pre-restructure app: `systemctl --user disable --now readout-docker && git checkout 73da37a && systemctl --user enable --now readout`
+(the root `data` symlink and root `.venv` are kept for that).
+
+## Backend commands (run from `backend/`)
 
 ```bash
 ~/.local/bin/uv sync                 # deps into .venv
@@ -31,7 +55,7 @@ P3 (auth, answers, grading, score):
 
 ```bash
 .venv/bin/python -m readout link --date YYYY-MM-DD               # clean edition URL (tokens never go in URLs)
-systemctl --user restart readout.service                         # after code changes (127.0.0.1:8410)
+docker compose build api && systemctl --user restart readout-docker  # after code changes (127.0.0.1:8410)
 ```
 
 Auth: Sign in with Google (OAuth 2.0 Authorization Code flow, `readout/auth.py`). Every page and `/api/*` needs a
@@ -86,14 +110,14 @@ Voice: **Phonon only** (Gradium `phonon-31m-en`). The browser's own speech voice
 P4 (animations):
 
 ```bash
-(cd frontend && npm ci && npm run build)          # three.js scenes -> static/js/tech3d.js (tracked; rebuild after edits)
+(cd ../frontend && npm ci && npm run bundle-legacy-3d)  # three.js scenes -> backend/static/js/tech3d.js (legacy page; Next imports them directly)
 .venv/bin/python -m readout animate --date YYYY-MM-DD   # add P4 art fields to an older edition (1 small model call)
 ```
 
 - Word Wall: one animated SVG per motif (`templates/partials/word_art.j2`, 13 motifs). The model picks the motif
   from a fixed list; if it doesn't, `scenes.motif_for` matches the meaning. Tap the art to replay it.
 - Tech Word: the scene is chosen in code: term `animation:` in `topics.yaml` > topic `scene:` > keyword match
-  (wishes) > the plain step-through. Seven three.js scenes (`frontend/tech3d/`: attention, vectors, chunks,
+  (wishes) > the plain step-through. Seven three.js scenes (`frontend/src/tech3d/`: attention, vectors, chunks,
   agent_loop, layers, pipeline, sampling) plus the KV-cache demo. The model only writes the 3–8 object labels and
   the step captions (about 5 s a step, 15–30 s total); labels that don't fit fall back to the step-through.
   The bundle (MIT three.js, ~150 KB gzip) is self-hosted and lazy-loaded near the card. Without WebGL the step chips
