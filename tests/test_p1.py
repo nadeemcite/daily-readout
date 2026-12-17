@@ -61,10 +61,10 @@ def test_app_serves(tmp_path):
     assert c.get("/assets/js/edition.js").status_code == 200
 
 
-def test_curiosity_box_is_demo_only(tmp_path, editions):
+def test_curiosity_box_posts_to_api(tmp_path, editions):
     html = render.render_edition(editions["2026-12-16"], tmp_path).read_text()
     assert "Kuch naya jaanna hai?" in html
-    assert 'action="/api/wish"' in html and 'data-demo="1"' in html
+    assert 'action="/api/wish"' in html and 'data-demo' not in html
     assert 'value="normal"' in html and 'value="high"' in html
     assert "2 wishes in the queue" in html
     assert "todoist" not in html.lower()
