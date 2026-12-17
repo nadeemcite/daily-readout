@@ -55,9 +55,11 @@ def test_app_serves(tmp_path):
     from fastapi.testclient import TestClient
     from readout.app import app
     render.render_all()
+    from conftest import AUTH
+
     c = TestClient(app)
     assert c.get("/healthz").json() == {"status": "ok"}
-    assert c.get("/e/2026-12-16/").status_code == 200
+    assert c.get("/e/2026-12-16/", headers=AUTH).status_code == 200
     assert c.get("/assets/js/edition.js").status_code == 200
 
 

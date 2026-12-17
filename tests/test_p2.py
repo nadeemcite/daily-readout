@@ -324,7 +324,9 @@ def client(monkeypatch):
     saved = []
     monkeypatch.setattr(appmod, "save_wish", lambda text, prio: saved.append((text, prio)) or len(saved))
     monkeypatch.setattr(appmod, "limiter", appmod.RateLimiter())
-    c = TestClient(appmod.app)
+    from conftest import AUTH
+
+    c = TestClient(appmod.app, headers=AUTH)
     c.saved = saved
     return c
 
@@ -362,7 +364,7 @@ def test_auth_plumbing(monkeypatch):
     assert auth.check_token("abc", "abc") and not auth.check_token("abd", "abc")
     assert not auth.check_token(None, "abc") and not auth.check_token("abc", "")
     assert auth.token_hash("abc") == auth.token_hash("abc") != auth.token_hash("abd")
-    assert auth.enforced() is False and auth.allowed(None) is True  # P2: not enforced yet
+    assert auth.enforced() is True  # P3: enforced
     auth.edition_token.cache_clear()
     monkeypatch.setenv("READOUT_EDITION_TOKEN", "t0k3n")
     try:
