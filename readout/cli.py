@@ -1,4 +1,4 @@
-"""Command line: readout {migrate,dbcheck,secrets,render,tts,serve,generate,wordbank-import,papers-sync,edition-token,usage}."""
+"""Command line: readout {migrate,dbcheck,secrets,render,tts,serve,generate,wordbank-import,papers-sync,edition-token,link,usage}."""
 
 from __future__ import annotations
 
@@ -31,6 +31,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("wordbank-import", help="one-time, idempotent import of the Lafzi word bank + review log (read-only gh)")
     sub.add_parser("papers-sync", help="refresh content/papers.json from nadeemcite/research-papers")
     sub.add_parser("edition-token", help="create the readout_edition_token secret in Secret Manager if missing")
+    lk = sub.add_parser("link", help="print the edition link for a date (token only with --with-token)")
+    lk.add_argument("--date", help="YYYY-MM-DD (default: today)")
+    lk.add_argument("--with-token", action="store_true",
+                    help="include ?t=<token> (writes to stdout only; do not paste it into logs)")
     u = sub.add_parser("usage", help="LLM tokens + cost for a date")
     u.add_argument("--date")
     a = p.parse_args(argv)
@@ -94,6 +98,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"papers: {len(papers.sync())} papers -> {papers.PAPERS_FILE.name}")
     elif a.cmd == "edition-token":
         return _edition_token()
+    elif a.cmd == "link":
+        return _link(a)
     elif a.cmd == "usage":
         from . import llm
         from .store import Store
@@ -144,6 +150,34 @@ def _generate(a: argparse.Namespace) -> int:
         render_all(audio=not a.no_audio)
         generator.mark_published(st, day)
         print(f"  rendered: site/e/{day}/index.html")
+    return 0
+
+
+def edition_link(day, *, with_token: bool = False) -> str:
+    from urllib.parse import quote
+
+    from . import auth
+    from .config import load_config
+
+    url = f"{load_config()['site']['base_url'].rstrip('/')}/e/{day.isoformat()}/"
+    if with_token:
+        tok = auth.edition_token()
+        if not tok:
+            raise RuntimeError("readout_edition_token is not configured")
+        url += f"?t={quote(tok, safe='')}"
+    return url
+
+
+def _link(a: argparse.Namespace) -> int:
+    day = _day(a.date)
+    try:
+        url = edition_link(day, with_token=a.with_token)
+    except RuntimeError as e:
+        print(f"link: FAILED - {e}", file=sys.stderr)
+        return 1
+    if a.with_token and sys.stdout.isatty():
+        print("(contains the edition token: share privately, never in logs)", file=sys.stderr)
+    sys.stdout.write(url + "\n")
     return 0
 
 
