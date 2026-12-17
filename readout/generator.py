@@ -195,6 +195,45 @@ def clues_prompt(words: list[tuple[str, str | None]]) -> str:
     )
 
 
+# ---------------------------------------------------------------- JSON schema helpers
+def inline_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """Resolve $ref/$defs (Ollama's structured output does not follow references) and drop titles."""
+    defs = schema.get("$defs", {})
+
+    def walk(n: Any) -> Any:
+        if isinstance(n, dict):
+            if "$ref" in n:
+                return walk(defs[n["$ref"].rsplit("/", 1)[-1]])
+            return {k: walk(v) for k, v in n.items()
+                    if k != "$defs" and not (k == "title" and isinstance(v, str))}
+        if isinstance(n, list):
+            return [walk(x) for x in n]
+        return n
+
+    return walk(schema)
+
+
+def skeleton(schema: dict[str, Any]) -> Any:
+    """A compact example object showing every key, so the model uses exactly these names."""
+    if "anyOf" in schema:
+        opts = [o for o in schema["anyOf"] if o.get("type") != "null"]
+        return skeleton(opts[0]) if opts else None
+    t = schema.get("type")
+    if t == "object":
+        return {k: skeleton(v) for k, v in schema.get("properties", {}).items()}
+    if t == "array":
+        return [skeleton(schema.get("items", {}))]
+    if t == "integer":
+        return 0
+    if t == "number":
+        return 0.0
+    if t == "boolean":
+        return False
+    if "enum" in schema:
+        return "|".join(map(str, schema["enum"]))
+    return schema.get("description", "...")[:60] if schema.get("description") else "..."
+
+
 # ---------------------------------------------------------------- model calls with one retry
 @dataclass
 class Attempts:
@@ -204,10 +243,13 @@ class Attempts:
 def _ask(
     out: type[T], user: str, *, purpose: str, temperature: float, max_tokens: int, day: date,
     store: Store | None, models: list[str], check: Callable[[T], None], attempts: Attempts,
-    transport: llm.Transport | None = None,
+    transport: llm.Transport | None = None, prepare: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
 ) -> tuple[T, str]:
     """First model, then ONE retry with the next model (with the validation error fed back)."""
-    schema = out.model_json_schema()
+    schema = inline_schema(out.model_json_schema())
+    shape = json.dumps(skeleton(schema), ensure_ascii=False)
+    user = (f"{user}\n\nReturn exactly this JSON shape (same keys, no others; replace the placeholder values; "
+            f"arrays may have more items):\n{shape}")
     err = None
     for model in models[:2]:
         prompt = user if err is None else f"{user}\n\nA previous attempt was rejected: {err}\nFix that."
@@ -220,7 +262,8 @@ def _ask(
             attempts.log.append(f"{purpose}/{model}: {err}")
             continue
         try:
-            obj = out.model_validate_json(reply.content)
+            data = parse_json(reply.content)
+            obj = out.model_validate(prepare(data) if prepare else data)
             check(obj)
             return obj, model
         except (ValidationError, ValueError) as e:
@@ -228,6 +271,26 @@ def _ask(
             err = _short_error(e)
             attempts.log.append(f"{purpose}/{model}: invalid output: {err}")
     raise GenerationError(f"{purpose}: no valid output after retry ({err})")
+
+
+def parse_json(text: str) -> dict[str, Any]:
+    """The JSON object in a reply (tolerates ```json fences or a short preamble)."""
+    t = text.strip()
+    if t.startswith("```"):
+        t = re.sub(r"^```[a-zA-Z]*\s*|\s*```$", "", t)
+    try:
+        data = json.loads(t)
+    except ValueError:
+        a, b = t.find("{"), t.rfind("}")
+        if a < 0 or b <= a:
+            raise ValueError(f"reply is not JSON (starts with {text[:40]!r})") from None
+        try:
+            data = json.loads(t[a : b + 1])
+        except ValueError as e:
+            raise ValueError(f"reply is not valid JSON: {e}") from None
+    if not isinstance(data, dict):
+        raise ValueError("reply must be a JSON object")
+    return data
 
 
 def _short_error(e: Exception) -> str:
@@ -267,6 +330,14 @@ def _check_writer(p: Picks) -> Callable[[WriterOut], None]:
         if p.wish and p.wish.placement == "feature" and not w.asked:
             raise ValueError("asked is required (he asked a question)")
     return check
+
+
+def _prepare_writer(p: Picks) -> Callable[[dict[str, Any]], dict[str, Any]]:
+    def prep(d: dict[str, Any]) -> dict[str, Any]:
+        if not (p.wish and p.wish.placement == "feature"):
+            d["asked"] = None  # models sometimes fill the optional block anyway
+        return d
+    return prep
 
 
 def _check_clues(words: list[str]) -> Callable[[CluesOut], None]:
@@ -375,7 +446,7 @@ def lite_edition(st: Store, p: Picks, reason: str) -> Edition:
             "five-minute README, the from-scratch notebook and the interview Q&A.",
             "Every notebook in the series was run end to end on Kaggle before it was published.",
         ),
-        "curiosity": {"queued": p.queued_after + (1 if p.wish else 0)},
+        "curiosity": {"queued": p.queued_after},
     }
     return Edition.model_validate(raw)
 
@@ -456,6 +527,15 @@ def generate(
     st = store or Store.open()
     cfg = load_config().get("llm", {})
     models = list(cfg.get("content_models") or ["deepseek-v4.1-flash", "kimi-k3"])
+    old = st.one("SELECT id FROM editions WHERE edition_date = ?", (day.isoformat(),))
+    if old:
+        if not force:
+            raise GenerationError(f"edition {day} already exists (use --force to regenerate)")
+        if st.val("SELECT COUNT(*) FROM responses WHERE edition_id = ?", (old["id"],)):
+            raise GenerationError(f"edition {day} already has responses; refusing to regenerate it")
+        # give its wish back to the queue first, so the picker sees the same state as the first run
+        st.run("UPDATE wishes SET status = 'queued', used_in_edition = NULL WHERE used_in_edition = ?", (old["id"],))
+        st.commit()
     p = picker.pick(st, day)
     attempts = Attempts()
     model = None
@@ -464,7 +544,8 @@ def generate(
         try:
             w, model = _ask(WriterOut, writer_prompt(p), purpose="writer", temperature=float(cfg.get("writer_temperature", 0.4)),
                             max_tokens=int(cfg.get("writer_max_tokens", 6000)), day=day, store=st, models=models,
-                            check=_check_writer(p), attempts=attempts, transport=transport)
+                            check=_check_writer(p), attempts=attempts, transport=transport,
+                            prepare=_prepare_writer(p))
             main = p.word.word if p.word else w.word.word.strip()
             words = [main] + [x.word for x in p.puzzle_words if x.word.lower() != main.lower()][:4]
             meanings = {x.word: _clean_meaning(x.meaning) for x in p.puzzle_words}
@@ -478,7 +559,9 @@ def generate(
             attempts.log.append(f"falling back to lite: {e}")
             ed = None
     if ed is None:
-        p.wish = None  # keep the wish queued for a full edition
+        if p.wish:  # keep the wish queued for a full edition
+            p.queued_after += 1
+            p.wish = None
         ed = lite_edition(st, p, "; ".join(attempts.log) or "lite requested")
         model = None
     try:

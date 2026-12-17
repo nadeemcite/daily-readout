@@ -1,4 +1,4 @@
-"""Command line: readout {migrate,dbcheck,secrets,render,tts,serve}."""
+"""Command line: readout {migrate,dbcheck,secrets,render,tts,serve,generate,wordbank-import,papers-sync,edition-token,usage}."""
 
 from __future__ import annotations
 
@@ -22,6 +22,17 @@ def main(argv: list[str] | None = None) -> int:
     v = sub.add_parser("serve", help="run the FastAPI app")
     v.add_argument("--host", default="127.0.0.1")
     v.add_argument("--port", type=int, default=None)
+    g = sub.add_parser("generate", help="generate (and render) the edition for a date")
+    g.add_argument("--date", help="YYYY-MM-DD (default: today in the configured timezone)")
+    g.add_argument("--force", action="store_true", help="regenerate an existing edition (refused if answered)")
+    g.add_argument("--lite", action="store_true", help="skip the model: deterministic lite edition")
+    g.add_argument("--no-render", action="store_true", help="only write DB + content JSON")
+    g.add_argument("--no-audio", action="store_true", help="render without building Phonon audio")
+    sub.add_parser("wordbank-import", help="one-time, idempotent import of the Lafzi word bank + review log (read-only gh)")
+    sub.add_parser("papers-sync", help="refresh content/papers.json from nadeemcite/research-papers")
+    sub.add_parser("edition-token", help="create the readout_edition_token secret in Secret Manager if missing")
+    u = sub.add_parser("usage", help="LLM tokens + cost for a date")
+    u.add_argument("--date")
     a = p.parse_args(argv)
 
     if a.cmd == "migrate":
@@ -61,9 +72,35 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         for f in [Path(c) for c in a.content] or sorted(CONTENT_DIR.glob("*.json")):
             ed = load_edition(f)
+            if ed.read_aloud is None:
+                continue
             t0 = time.time()
             m = tts.build_read_audio(ed, force=a.force)
             print(f"{ed.date}: {m['file']} {m['duration']:.0f}s audio, voice {m['voice']}, {time.time() - t0:.0f}s")
+    elif a.cmd == "generate":
+        return _generate(a)
+    elif a.cmd == "wordbank-import":
+        from . import wordbank
+        from .store import Store
+
+        bank, log = wordbank.fetch_from_github()
+        st = Store.open()
+        stats = wordbank.import_bank(st, bank, log)
+        print(f"wordbank: {stats['words']} words in bank, {stats['inserted']} inserted, "
+              f"{stats['existing']} already present, {stats['reviews']} review events")
+    elif a.cmd == "papers-sync":
+        from . import papers
+
+        print(f"papers: {len(papers.sync())} papers -> {papers.PAPERS_FILE.name}")
+    elif a.cmd == "edition-token":
+        return _edition_token()
+    elif a.cmd == "usage":
+        from . import llm
+        from .store import Store
+
+        day = _day(a.date)
+        u = llm.usage(Store.open(), day)
+        print(f"{day}: {u}")
     elif a.cmd == "serve":
         import uvicorn
 
@@ -71,6 +108,71 @@ def main(argv: list[str] | None = None) -> int:
 
         uvicorn.run("readout.app:app", host=a.host, port=a.port or load_config()["site"]["preview_port"])
     return 0
+
+
+def _day(s: str | None):
+    from datetime import date, datetime
+
+    from .config import local_tz
+
+    if s:
+        return date.fromisoformat(s)
+    return datetime.now(local_tz(date.today())).date()
+
+
+def _generate(a: argparse.Namespace) -> int:
+    from . import generator
+    from .render import render_all
+    from .store import Store
+
+    day = _day(a.date)
+    st = Store.open()
+    try:
+        r = generator.generate(day, store=st, force=a.force, lite=a.lite)
+    except generator.GenerationError as e:
+        print(f"generate {day}: FAILED - {e}")
+        return 1
+    for line in r.attempts:
+        print(f"  note: {line}")
+    ed = r.edition
+    print(f"generate {day}: {ed.kind} edition No. {ed.masthead.edition_no}, word '{ed.word_wall.word}', "
+          f"model {r.model or '-'} -> {r.path.relative_to(r.path.parents[2]) if r.path else '-'}")
+    u = r.usage
+    print(f"  llm: {u['calls']} calls ({u['cached']} cached), {u['prompt_tokens']} prompt + "
+          f"{u['completion_tokens']} completion tokens, ${u['cost_usd']:.4f}")
+    if not a.no_render:
+        render_all(audio=not a.no_audio)
+        generator.mark_published(st, day)
+        print(f"  rendered: site/e/{day}/index.html")
+    return 0
+
+
+def _edition_token() -> int:
+    import secrets as pysecrets
+    import shutil
+    import subprocess
+
+    from .secrets import _from_gsm, gcp_project
+
+    name = "readout_edition_token"
+    project = gcp_project()
+    if not project or not shutil.which("gcloud"):
+        print(f"{name}: FAILED (no GCP project or gcloud CLI)")
+        return 1
+    if _from_gsm(name):
+        print(f"{name}: OK (already exists)")
+        return 0
+    token = pysecrets.token_urlsafe(32)
+    r = subprocess.run(
+        ["gcloud", "secrets", "create", name, f"--project={project}", "--replication-policy=automatic",
+         "--data-file=-", "--quiet"],
+        input=token, text=True, capture_output=True,
+    )
+    del token
+    print(f"{name}: {'OK (created)' if r.returncode == 0 else 'FAILED'}")
+    if r.returncode != 0:
+        print("  " + r.stderr.strip().splitlines()[-1][:200] if r.stderr.strip() else "")
+    return r.returncode
 
 
 if __name__ == "__main__":

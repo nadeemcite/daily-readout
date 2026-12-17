@@ -43,6 +43,8 @@ def read_audio(ed: Edition) -> dict[str, Any] | None:
     """Client data for the Phonon Read-Aloud track, if one was built for the current script."""
     from . import tts
 
+    if ed.read_aloud is None:
+        return None
     m = tts.load_manifest(ed)
     if not m:
         return None
@@ -64,9 +66,10 @@ def build_context(ed: Edition) -> dict[str, Any]:
         "words": [p.word for p in placed],
         "quiz": [q.model_dump() for q in pz.quiz],
         "spot": [s.model_dump() for s in pz.spot_the_wrong_word],
-        "interview": ed.interview.demo_grade.model_dump(),
-        "stumbles": ed.read_aloud.demo_stumbles,
-        "tokens": ed.tech_word.tokens,
+        "interview": ed.interview.demo_grade.model_dump() if ed.interview and ed.interview.demo_grade else None,
+        "stumbles": ed.read_aloud.demo_stumbles if ed.read_aloud else [],
+        "tokens": ed.tech_word.tokens if ed.tech_word else [],
+        "steps": [s.model_dump() for s in ed.tech_word.steps] if ed.tech_word else [],
         "mega": [q.model_dump() for q in ed.sunday.mega_quiz] if ed.sunday else [],
         "readAudio": read_audio(ed),
     }
@@ -118,7 +121,8 @@ def render_all(paths: list[str] | None = None, audio: bool = False) -> list[Path
 
         if tts.settings()["enabled"] and tts.available():
             for ed in eds:
-                tts.build_read_audio(ed)
+                if ed.read_aloud is not None:
+                    tts.build_read_audio(ed)
         else:
             print("tts: skipped (disabled, or ptts/ffmpeg not installed); browser voice is used")
     outs = [render_edition(ed, out_dir) for ed in eds]

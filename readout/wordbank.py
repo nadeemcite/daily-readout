@@ -93,12 +93,12 @@ def parse_bank(md: str) -> list[BankWord]:
     out = []
     for ln in md.splitlines():
         cells = [c.strip() for c in ln.strip().strip("|").split("|")]
-        if not ln.startswith("|") or len(cells) != 7 or cells[0] in ("Word", "") or cells[0].startswith(":"):
+        if not ln.startswith("|") or len(cells) != 7 or cells[0] in ("Word", "") or re.fullmatch(r"[-: ]+", cells[0]):
             continue
         word, meaning, example, added, reviews, last, due = cells
         draft = meaning.startswith("(draft)")
         out.append(BankWord(word, meaning.removeprefix("(draft)").strip(), example, _d(added),
-                            int(reviews or 0), _d(last), _d(due), draft))
+                            int(reviews) if reviews.isdigit() else 0, _d(last), _d(due), draft))
     return out
 
 

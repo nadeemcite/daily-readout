@@ -25,8 +25,24 @@ tts:
   seed: 4242           # fixed so re-renders give the same audio
 
 models:
-  content: ["deepseek-v4.1-flash", "kimi-k3", "glm-5"]   # P2: pick via quality check
-  grading: "glm-5"
+  grading: "glm-5"     # P3
+
+# Content generation (P2): Ollama Cloud, strict JSON. First model writes; on invalid output ONE retry
+# with the next model, then a deterministic "lite" edition (no model).
+llm:
+  base_url: "https://ollama.com"
+  timeout_s: 180
+  content_models: ["deepseek-v4.1-flash", "kimi-k3"]
+  writer_temperature: 0.4    # creative sections; clues/meanings use 0
+  writer_max_tokens: 6000
+  clues_max_tokens: 2000
+  # USD per 1M tokens. Ollama Cloud is billed by subscription, not per token, so the marginal
+  # cost is 0; fill this in if a metered provider is used.
+  prices: {}
+
+# Edition-link token (secret edition_token). P2: plumbing only; P3 turns enforcement on.
+auth:
+  enforce: false
 
 # Secret resolution: env var first, then Google Secret Manager (latest version).
 # Project: env READOUT_GCP_PROJECT / GOOGLE_CLOUD_PROJECT, else gcp_project below.
