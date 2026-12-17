@@ -209,7 +209,10 @@ class Fake:
         user = body["messages"][1]["content"]
         if len(self.calls) <= self.bad:
             return {"message": {"content": '{"headline": 1}'}, "prompt_eval_count": 10, "eval_count": 5}
-        if "For each word below" in user:
+        if "A reader taps a word" in user:
+            words = re.findall(r"^- (.+)$", user.split("Words:\n", 1)[1], re.M)
+            out = {"words": [{"word": w, "pos": "noun", "meaning": "what it means in the story"} for w in words]}
+        elif "For each word below" in user:
             words = re.findall(r'^- "([^"]+)"', user, re.M)
             out = {"words": [{"word": w, "clue": "a short clue", "meaning": "plain meaning here",
                               "sentence_a": f"She used {w} well.", "sentence_b": f"We saw {w} at noon."} for w in words]}
@@ -257,7 +260,8 @@ def test_generate_full_edition_persists_everything(st):
     fake = Fake()
     r = generator.generate(date(2026, 12, 18), store=st, transport=fake)
     ed = r.edition
-    assert ed.kind == "regular" and r.model == "deepseek-v4.1-flash" and len(fake.calls) == 2
+    assert ed.kind == "regular" and r.model == "deepseek-v4.1-flash" and len(fake.calls) == 3  # writer, clues, glossary
+    assert ed.read_aloud.glossary and all(g.meaning for g in ed.read_aloud.glossary.values())
     assert ed.word_wall.word == "quorum" and ed.word_wall.source == "lafzi"
     assert ed.asked and ed.asked.placement == "feature" and ed.curiosity.queued == 0
     assert ed.flashback.series_no == 1 and ed.tech_word.animation == "attention"  # P4: topic scene
@@ -268,7 +272,7 @@ def test_generate_full_edition_persists_everything(st):
     with pytest.raises(generator.GenerationError):
         generator.generate(date(2026, 12, 18), store=st, transport=fake)
     r2 = generator.generate(date(2026, 12, 18), store=st, transport=fake, force=True)  # cached: no new calls
-    assert len(fake.calls) == 2 and r2.edition.word_wall.word == "quorum"
+    assert len(fake.calls) == 3 and r2.edition.word_wall.word == "quorum"
     assert st.val("SELECT COUNT(*) FROM editions") == 1
 
 

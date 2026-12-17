@@ -174,3 +174,27 @@ def sentences(text: str) -> list[str]:
     for w, i in zip(words, ids):
         out[i].append(w)
     return [" ".join(x) for x in out]
+
+
+_EDGE = re.compile(r"^[^\w]+|[^\w]+$", re.UNICODE)
+
+
+def strip_word(word: str) -> str:
+    """A display word without the punctuation around it ('“Hello,' -> 'Hello'; keeps it's / state-of-the-art)."""
+    return _EDGE.sub("", word)
+
+
+def bare(word: str) -> str:
+    """Lookup key for a story word: no edge punctuation, lower case (same key in Python and the page)."""
+    return strip_word(word).lower()
+
+
+def story_words(text: str) -> dict[str, str]:
+    """Unique story words in order: key -> the first way it appears ('AI' stays upper case for the voice).
+    Tokens without a letter (numbers, dashes) are left out."""
+    out: dict[str, str] = {}
+    for w in text.split():
+        s = strip_word(w)
+        if s and any(c.isalpha() for c in s):
+            out.setdefault(s.lower(), s)
+    return out

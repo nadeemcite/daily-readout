@@ -211,6 +211,7 @@ textarea:focus, input[type=text]:focus { outline: none; box-shadow: 0 0 0 4px va
 .say { font-weight: 800; color: var(--coral); }
 .speak-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn-speak.speaking { background: var(--sky); }
+.btn-speak.loading { opacity: .6; cursor: progress; }
 .word-art { width: min(240px, 70%); align-self: center; }
 .word-art svg { width: 100%; height: auto; display: block; overflow: visible; }
 .word-art .doc { fill: var(--white); stroke: var(--ink); stroke-width: 3; }
@@ -314,6 +315,7 @@ textarea:focus, input[type=text]:focus { outline: none; box-shadow: 0 0 0 4px va
 @keyframes pulse { 50% { transform: scale(.8); } }
 .rec-time { font: 700 1.1rem/1 var(--head); font-variant-numeric: tabular-nums; min-width: 3ch; }
 #rec-audio { width: 100%; margin-bottom: 8px; }
+.rec-msg .fluency { display: block; margin-top: 6px; }
 .rec-msg { font-size: .9rem; background: var(--white); border: 2px dashed var(--ink); border-radius: 12px; padding: 8px 12px; }
 .story {
   background: var(--white); border: var(--bw) solid var(--ink); border-radius: 16px; padding: 16px;
@@ -325,6 +327,55 @@ textarea:focus, input[type=text]:focus { outline: none; box-shadow: 0 0 0 4px va
 .story .tricky { text-decoration: underline dotted var(--grape) 2.5px; text-underline-offset: 4px; }
 .story .stumble { background: var(--coral); color: var(--white); padding: 0 3px; box-shadow: 0 0 0 2px var(--coral); }
 .story .reading { background: var(--sun); }
+.story .w { cursor: pointer; }
+@media (hover: hover) { .story .w:hover { background: var(--sun-soft); } }
+.story .w.tip-open { background: var(--grape-soft); box-shadow: 0 0 0 2px var(--grape); }
+
+.load-warn {
+  position: sticky; top: 0; z-index: 70; background: var(--coral); color: var(--white); font-weight: 700;
+  text-align: center; padding: 10px 14px; border-bottom: var(--bw) solid var(--ink);
+}
+.load-warn button { font: inherit; margin: 0 4px; padding: 4px 12px; border-radius: 999px; border: 2px solid var(--ink);
+  background: var(--white); color: var(--ink); cursor: pointer; }
+
+/* tap-a-word tooltip (opens on click/tap only) */
+.word-tip {
+  position: absolute; z-index: 60; width: max-content; max-width: min(320px, calc(100vw - 16px));
+  background: var(--white); color: var(--ink); border: var(--bw) solid var(--ink); border-radius: 16px;
+  box-shadow: var(--shadow); padding: 12px 14px 14px; animation: tip-in .18s ease-out;
+}
+.word-tip::before { /* top stripe */
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 8px; border-radius: 12px 12px 0 0;
+  background: repeating-linear-gradient(-45deg, var(--grape) 0 8px, var(--sky) 8px 16px); border-bottom: 2px solid var(--ink);
+}
+.word-tip::after { /* arrow pointing at the word */
+  content: ""; position: absolute; left: var(--ax, 50%); bottom: -10px; width: 16px; height: 16px;
+  background: var(--white); border-right: var(--bw) solid var(--ink); border-bottom: var(--bw) solid var(--ink);
+  transform: translateX(-50%) rotate(45deg);
+}
+.word-tip.below::after { top: -10px; bottom: auto; background: var(--grape); transform: translateX(-50%) rotate(225deg); }
+.tip-head { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding-right: 22px; }
+.tip-word { font: 700 1.35rem/1.15 var(--head); }
+.tip-pos {
+  font: 700 .68rem/1 var(--head); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap;
+  background: var(--grape-soft); border: 2px solid var(--ink); border-radius: 999px; padding: 4px 8px;
+}
+.tip-say {
+  margin-left: auto; flex: none; width: 38px; height: 38px; border-radius: 50%; cursor: pointer; font-size: 1.05rem;
+  background: var(--sun); border: 2px solid var(--ink); box-shadow: var(--shadow-sm); transition: transform .1s;
+}
+.tip-say:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.tip-say.speaking { background: var(--sky); animation: pulse 1s ease-in-out infinite; }
+.tip-say.loading { opacity: .6; cursor: progress; }
+.tip-meaning { margin: 8px 0 0; font-size: 1rem; line-height: 1.45; }
+.tip-x {
+  position: absolute; top: 12px; right: 8px; width: 26px; height: 26px; border: 0; background: none;
+  font: 700 1.3rem/1 var(--head); color: var(--ink-soft); cursor: pointer; border-radius: 50%;
+}
+.tip-x:hover { background: var(--coral-soft); color: var(--ink); }
+@keyframes tip-in { from { opacity: 0; transform: translateY(6px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .word-tip, .tip-say.speaking { animation: none; } }
+@media print { .word-tip { display: none !important; } }
 .legend { font-size: .8rem; color: var(--ink-soft); margin: 8px 0 0; }
 .legend .tricky { text-decoration: underline dotted var(--grape) 2.5px; text-underline-offset: 3px; }
 .legend .stumble { background: var(--coral); color: var(--white); padding: 0 4px; border-radius: 4px; }

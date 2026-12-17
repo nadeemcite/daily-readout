@@ -23,6 +23,10 @@ tts:
   pause_ms: 300        # silence between sentences
   bitrate: 64k
   seed: 4242           # fixed so re-renders give the same audio
+  # Every voice on the page is Phonon. Text known at render time is pre-built (story track + Word Wall
+  # clips). Anything else the browser asks for goes through POST /api/speak to the local audio server
+  # (~/projects/audio-server, same Phonon model). Env READOUT_AUDIO_SERVER_URL overrides this.
+  server_url: "http://127.0.0.1:8430"
 
 
 # Content generation (P2): Ollama Cloud, strict JSON. First model writes; on invalid output ONE retry
@@ -43,11 +47,17 @@ llm:
 grading:
   models: ["glm-5.3-flash", "deepseek-v4.1-flash"]
   max_tokens: 500
-  # Read-Aloud speech-to-text. Ollama (local 0.40 and Cloud) has no audio/Whisper model, so the
-  # OpenAI transcription API is used (secret openai_api_key). Audio is never stored.
+  # Read-Aloud speech-to-text (secret elevenlabs_api_key). Audio is never stored; only the transcript,
+  # stumbles and fluency numbers are saved.
   stt:
+    # OpenAI whisper-1 (keeps no visible history; ElevenLabs Scribe keeps every recording on his plan, since
+    # zero-retention needs Enterprise). whisper-1 tidies fillers away; `prompt` (OpenAI's documented trick)
+    # nudges it to write them (tested: 0 -> 2 of 2 on a test clip).
+    # Scribe is still wired in: provider elevenlabs, model scribe_v3, usd_per_minute 0.0033.
     provider: openai
-    model: "whisper-1"           # literal transcripts (keeps repeats/hesitations better than 4o-transcribe)
+    model: "whisper-1"
+    prompt: "Umm, so, uh, I was, like, hmm, reading the, the story. Uh, it was, um, about a robot. Hmm."
+    zero_retention: false
     max_audio_mb: 8
     usd_per_minute: 0.006
 
@@ -72,6 +82,8 @@ secrets:
   db_ca_cert:       {env: READOUT_DB_CA_CERT,       gsm: digital-ocean-cred}
   todoist_token:    {env: READOUT_TODOIST_TOKEN,    gsm: todist_api_key}   # sic
   github_token:     {env: READOUT_GITHUB_TOKEN,     gsm: readout-github-token}
+  audio_server_token: {env: READOUT_AUDIO_SERVER_TOKEN, gsm: readout_audio_server_token}  # only for a non-local URL
+  elevenlabs_api_key: {env: READOUT_ELEVENLABS_API_KEY, gsm: elevenlabs_api_key}
   edition_token:    {env: READOUT_EDITION_TOKEN,    gsm: readout_edition_token}
   google_client_id:     {env: GOOGLE_OAUTH_CLIENT_ID,     gsm: google_oauth_client_id}
   google_client_secret: {env: GOOGLE_OAUTH_CLIENT_SECRET, gsm: google_oauth_client_secret}

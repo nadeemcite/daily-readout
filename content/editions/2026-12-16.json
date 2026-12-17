@@ -94,7 +94,445 @@
     "demo_stumbles": [
       "particularly",
       "neurons"
-    ]
+    ],
+    "glossary": {
+      "at": {
+        "pos": "preposition",
+        "meaning": "shows the place where something happens"
+      },
+      "a": {
+        "pos": "determiner",
+        "meaning": "one, not a specific one"
+      },
+      "small": {
+        "pos": "adjective",
+        "meaning": "not big in size"
+      },
+      "aquarium": {
+        "pos": "noun",
+        "meaning": "a place where sea animals are kept in water tanks"
+      },
+      "by": {
+        "pos": "preposition",
+        "meaning": "near or next to"
+      },
+      "the": {
+        "pos": "determiner",
+        "meaning": "points to a specific thing already known"
+      },
+      "sea": {
+        "pos": "noun",
+        "meaning": "the large body of salt water"
+      },
+      "lived": {
+        "pos": "verb",
+        "meaning": "had a home; stayed there"
+      },
+      "an": {
+        "pos": "determiner",
+        "meaning": "one, used before a vowel sound"
+      },
+      "octopus": {
+        "pos": "noun",
+        "meaning": "a sea animal with eight arms"
+      },
+      "named": {
+        "pos": "verb",
+        "meaning": "given the name; called"
+      },
+      "inky": {
+        "pos": "proper noun",
+        "meaning": "the clever octopus in this story"
+      },
+      "was": {
+        "pos": "verb",
+        "meaning": "past form of 'is'; showed a state"
+      },
+      "not": {
+        "pos": "adverb",
+        "meaning": "makes the word after it negative"
+      },
+      "particularly": {
+        "pos": "adverb",
+        "meaning": "especially; more than usual"
+      },
+      "big": {
+        "pos": "adjective",
+        "meaning": "large in size"
+      },
+      "but": {
+        "pos": "conjunction",
+        "meaning": "shows a contrast with what came before"
+      },
+      "she": {
+        "pos": "pronoun",
+        "meaning": "the female animal, Inky"
+      },
+      "remarkably": {
+        "pos": "adverb",
+        "meaning": "in a surprising, noteworthy way"
+      },
+      "curious": {
+        "pos": "adjective",
+        "meaning": "eager to know and explore things"
+      },
+      "every": {
+        "pos": "determiner",
+        "meaning": "each one, without missing any"
+      },
+      "morning": {
+        "pos": "noun",
+        "meaning": "the early part of the day"
+      },
+      "keepers": {
+        "pos": "noun",
+        "meaning": "people who look after animals at the aquarium"
+      },
+      "dropped": {
+        "pos": "verb",
+        "meaning": "let something fall down"
+      },
+      "closed": {
+        "pos": "adjective",
+        "meaning": "shut; not open"
+      },
+      "glass": {
+        "pos": "noun",
+        "meaning": "the hard clear material the jar is made of"
+      },
+      "jar": {
+        "pos": "noun",
+        "meaning": "a container with a lid, often glass"
+      },
+      "into": {
+        "pos": "preposition",
+        "meaning": "moving to the inside of something"
+      },
+      "her": {
+        "pos": "determiner",
+        "meaning": "belonging to the female octopus"
+      },
+      "tank": {
+        "pos": "noun",
+        "meaning": "a large container of water for sea animals"
+      },
+      "with": {
+        "pos": "preposition",
+        "meaning": "having or containing something"
+      },
+      "crab": {
+        "pos": "noun",
+        "meaning": "a sea animal with a hard shell and claws"
+      },
+      "sealed": {
+        "pos": "adjective",
+        "meaning": "shut tightly so nothing can get out"
+      },
+      "inside": {
+        "pos": "adverb",
+        "meaning": "in the inner part of something"
+      },
+      "most": {
+        "pos": "determiner",
+        "meaning": "the largest part of a group"
+      },
+      "animals": {
+        "pos": "noun",
+        "meaning": "living creatures that are not plants"
+      },
+      "would": {
+        "pos": "verb",
+        "meaning": "shows what they usually did in that situation"
+      },
+      "simply": {
+        "pos": "adverb",
+        "meaning": "just; only; nothing more"
+      },
+      "stare": {
+        "pos": "verb",
+        "meaning": "look at something for a long time"
+      },
+      "did": {
+        "pos": "verb",
+        "meaning": "replaces 'stared' to avoid repeating it"
+      },
+      "wrapped": {
+        "pos": "verb",
+        "meaning": "put arms around something and held it"
+      },
+      "three": {
+        "pos": "determiner",
+        "meaning": "the number 3"
+      },
+      "arms": {
+        "pos": "noun",
+        "meaning": "the long bendy limbs of the octopus"
+      },
+      "around": {
+        "pos": "preposition",
+        "meaning": "on all sides of something"
+      },
+      "lid": {
+        "pos": "noun",
+        "meaning": "the cover that closes the jar"
+      },
+      "held": {
+        "pos": "verb",
+        "meaning": "gripped or kept something in place"
+      },
+      "others": {
+        "pos": "pronoun",
+        "meaning": "the other arms not already mentioned"
+      },
+      "and": {
+        "pos": "conjunction",
+        "meaning": "joins two words or actions together"
+      },
+      "twisted": {
+        "pos": "verb",
+        "meaning": "turned something with a force"
+      },
+      "on": {
+        "pos": "preposition",
+        "meaning": "shows the day when something happened"
+      },
+      "first": {
+        "pos": "adjective",
+        "meaning": "coming before all others"
+      },
+      "day": {
+        "pos": "noun",
+        "meaning": "a period of 24 hours"
+      },
+      "it": {
+        "pos": "pronoun",
+        "meaning": "the action of opening the jar"
+      },
+      "took": {
+        "pos": "verb",
+        "meaning": "needed a certain amount of time"
+      },
+      "almost": {
+        "pos": "adverb",
+        "meaning": "nearly but not exactly"
+      },
+      "hour": {
+        "pos": "noun",
+        "meaning": "a period of 60 minutes"
+      },
+      "end": {
+        "pos": "noun",
+        "meaning": "the final part of something"
+      },
+      "of": {
+        "pos": "preposition",
+        "meaning": "shows what something belongs to or is part of"
+      },
+      "week": {
+        "pos": "noun",
+        "meaning": "a period of seven days"
+      },
+      "needed": {
+        "pos": "verb",
+        "meaning": "required; had to have"
+      },
+      "less": {
+        "pos": "determiner",
+        "meaning": "a smaller amount than before"
+      },
+      "than": {
+        "pos": "conjunction",
+        "meaning": "used when comparing two amounts"
+      },
+      "seconds": {
+        "pos": "noun",
+        "meaning": "very short units of time"
+      },
+      "were": {
+        "pos": "verb",
+        "meaning": "past form of 'are'; showed a state"
+      },
+      "amazed": {
+        "pos": "adjective",
+        "meaning": "very surprised in a good way"
+      },
+      "so": {
+        "pos": "conjunction",
+        "meaning": "for that reason; therefore"
+      },
+      "they": {
+        "pos": "pronoun",
+        "meaning": "the keepers"
+      },
+      "made": {
+        "pos": "verb",
+        "meaning": "caused something to become"
+      },
+      "puzzle": {
+        "pos": "noun",
+        "meaning": "a problem that needs clever thinking"
+      },
+      "harder": {
+        "pos": "adjective",
+        "meaning": "more difficult than before"
+      },
+      "put": {
+        "pos": "verb",
+        "meaning": "placed something somewhere"
+      },
+      "box": {
+        "pos": "noun",
+        "meaning": "a container with straight sides"
+      },
+      "bag": {
+        "pos": "noun",
+        "meaning": "a soft container for carrying things"
+      },
+      "studied": {
+        "pos": "verb",
+        "meaning": "looked at carefully to understand"
+      },
+      "problem": {
+        "pos": "noun",
+        "meaning": "a difficult thing that needs solving"
+      },
+      "quietly": {
+        "pos": "adverb",
+        "meaning": "without noise or fuss"
+      },
+      "one": {
+        "pos": "determiner",
+        "meaning": "a single thing, taken step by step"
+      },
+      "knot": {
+        "pos": "noun",
+        "meaning": "a hard tangle; here, one tricky part"
+      },
+      "time": {
+        "pos": "noun",
+        "meaning": "one occasion or turn"
+      },
+      "solved": {
+        "pos": "verb",
+        "meaning": "found the answer to the problem"
+      },
+      "before": {
+        "pos": "preposition",
+        "meaning": "earlier than a certain time"
+      },
+      "lunch": {
+        "pos": "noun",
+        "meaning": "the midday meal"
+      },
+      "scientists": {
+        "pos": "noun",
+        "meaning": "people who study nature and the world"
+      },
+      "say": {
+        "pos": "verb",
+        "meaning": "state or claim something"
+      },
+      "has": {
+        "pos": "verb",
+        "meaning": "owns or contains"
+      },
+      "million": {
+        "pos": "determiner",
+        "meaning": "the number 1,000,000"
+      },
+      "neurons": {
+        "pos": "noun",
+        "meaning": "tiny cells in the body that carry signals"
+      },
+      "them": {
+        "pos": "pronoun",
+        "meaning": "the neurons just mentioned"
+      },
+      "live": {
+        "pos": "verb",
+        "meaning": "are found; have their place"
+      },
+      "in": {
+        "pos": "preposition",
+        "meaning": "inside something"
+      },
+      "its": {
+        "pos": "determiner",
+        "meaning": "belonging to the octopus"
+      },
+      "way": {
+        "pos": "noun",
+        "meaning": "a manner or method of doing something"
+      },
+      "each": {
+        "pos": "determiner",
+        "meaning": "every single one, taken separately"
+      },
+      "arm": {
+        "pos": "noun",
+        "meaning": "one long limb of the octopus"
+      },
+      "can": {
+        "pos": "verb",
+        "meaning": "is able to"
+      },
+      "think": {
+        "pos": "verb",
+        "meaning": "use the mind to work things out"
+      },
+      "little": {
+        "pos": "adverb",
+        "meaning": "a small amount"
+      },
+      "for": {
+        "pos": "preposition",
+        "meaning": "on behalf of; helping"
+      },
+      "itself": {
+        "pos": "pronoun",
+        "meaning": "the arm and nothing else"
+      },
+      "perhaps": {
+        "pos": "adverb",
+        "meaning": "maybe; possibly"
+      },
+      "that": {
+        "pos": "pronoun",
+        "meaning": "the idea just described"
+      },
+      "is": {
+        "pos": "verb",
+        "meaning": "equals; forms the present state"
+      },
+      "secret": {
+        "pos": "noun",
+        "meaning": "the hidden reason for her success"
+      },
+      "never": {
+        "pos": "adverb",
+        "meaning": "not at any time"
+      },
+      "panicked": {
+        "pos": "verb",
+        "meaning": "lost calm and got very frightened"
+      },
+      "patient": {
+        "pos": "adjective",
+        "meaning": "able to wait calmly without getting upset"
+      },
+      "meticulous": {
+        "pos": "adjective",
+        "meaning": "very careful about small details"
+      },
+      "very": {
+        "pos": "adverb",
+        "meaning": "to a high degree; extremely"
+      },
+      "determined": {
+        "pos": "adjective",
+        "meaning": "firmly decided to succeed"
+      }
+    }
   },
   "puzzle": {
     "grid_size": 11,

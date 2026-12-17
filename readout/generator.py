@@ -571,6 +571,14 @@ def generate(
                         models=[model] + [m for m in models if m != model], check=_check_clues(words),
                         attempts=attempts, transport=transport)
             ed = assemble(p, w, c)
+            try:  # tap-a-word meanings for the Read-Aloud story; never worth losing the edition over
+                from . import glossary
+
+                ed = glossary.with_glossary(ed, glossary.make(
+                    ed, day=day, store=st, models=[model] + [m for m in models if m != model],
+                    attempts=attempts, transport=transport))
+            except (GenerationError, ValueError) as e:
+                attempts.log.append(f"glossary skipped: {e}")
         except (GenerationError, ValueError, StopIteration) as e:
             attempts.log.append(f"falling back to lite: {e}")
             ed = None

@@ -21,8 +21,15 @@
     }
     return j;
   }
-  let S = null;
-  try { S = await api(`/api/state?date=${D.date}`); } catch (e) { S = null; }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const retryable = (e) => !e.status || e.status >= 500 || e.status === 429;  // network / server hiccup
+  async function withRetry(fn, tries = 3) {
+    for (let i = 1; ; i++) {
+      try { return await fn(); } catch (e) { if (i >= tries || !retryable(e)) throw e; await sleep(800 * i * i); }
+    }
+  }
+  let S = null, loadFailed = false;
+  try { S = await withRetry(() => api(`/api/state?date=${D.date}`)); } catch (e) { S = null; loadFailed = retryable(e); }
   const SERVER = !!(S && S.stored);  // false: sample edition (or offline) -> this browser only
   function fromServer(st) {
     const out = { done: {}, points: {}, found: [], quiz: {}, spot: {}, mega: {}, submitted: st.submitted || false, res: st.responses };
@@ -51,9 +58,17 @@
   const saveNote = $("#save-note");
   if (saveNote && !SERVER) saveNote.textContent = S ? "Sample edition: graded, but kept in this browser only (not counted for streaks)."
     : "Offline: answers are kept in this browser for now.";
+  if (loadFailed) {  // never let a server hiccup silently turn a real edition into "this browser only"
+    const bar = document.createElement("div");
+    bar.className = "load-warn";
+    bar.setAttribute("role", "alert");
+    bar.innerHTML = "⚠️ Couldn't load your saved answers. <button type=\"button\">Reload</button> before answering, so nothing is lost.";
+    $("button", bar).addEventListener("click", () => location.reload());
+    document.body.prepend(bar);
+  }
   function sendAnswer(key, answer) {  // fire-and-forget save of a deterministic answer
     if (!SERVER) return Promise.resolve(null);
-    return api("/api/response", { date: D.date, key, answer }).then((j) => {
+    return withRetry(() => api("/api/response", { date: D.date, key, answer })).then((j) => {  // upsert: safe to retry
       if (key !== "marks" && j.score != null) setPoints(key, j.score);
       return j;
     }).catch((e) => { if (saveNote) { saveNote.textContent = `⚠️ Not saved: ${e.message}`; } return null; });
@@ -173,22 +188,53 @@
     } finally { btn.disabled = false; }
   });
 
-  /* ---------- text-to-speech ---------- */
-  const synth = window.speechSynthesis;
-  function pickVoice() {
-    const vs = synth ? synth.getVoices() : [];
-    return vs.find((v) => /en-(IN|GB)/.test(v.lang) && /female|google|natural/i.test(v.name)) || vs.find((v) => /^en/.test(v.lang)) || null;
+  /* ---------- voice: Phonon only ---------- */
+  // Every voice on this page is the Phonon model. Pre-built clips (made when the edition is
+  // rendered) play from the edition folder; text without a clip is synthesized on demand by the
+  // local audio server through POST /api/speak. The browser's own speech voice is never used.
+  const CLIPS = D.clips || {}, SAY = D.say || {};
+  const onDemand = new Map();  // text -> Promise<blob URL>
+  function phononUrl(text) {
+    if (!onDemand.has(text)) {
+      const p = fetch("/api/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) })
+        .then(async (r) => {
+          if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || "audio unavailable"); }
+          return URL.createObjectURL(await r.blob());
+        });
+      p.catch(() => onDemand.delete(text));  // let a later tap try again
+      onDemand.set(text, p);
+    }
+    return onDemand.get(text);
   }
-  function speak(text, rate, btn, onWord) {
-    if (!synth) { alert("Text-to-speech isn't supported in this browser."); return; }
-    synth.cancel();
-    $$(".speaking").forEach((b) => b.classList.remove("speaking"));
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = rate || 0.9; u.lang = "en-IN";
-    const v = pickVoice(); if (v) u.voice = v;
-    if (btn) { btn.classList.add("speaking"); u.onend = u.onerror = () => { btn.classList.remove("speaking"); if (onWord) onWord(-1); }; }
-    if (onWord) u.onboundary = (ev) => { if (ev.name === "word" || ev.name === undefined) onWord(ev.charIndex); };
-    synth.speak(u);
+  let clipAudio = null, clipBtn = null;
+  function stopVoices() {
+    if (clipAudio) clipAudio.pause();
+    if (raAudio && !raAudio.paused) raAudio.pause();
+    $$(".speaking").forEach((x) => x.classList.remove("speaking"));
+  }
+  async function playClip(key, btn) {
+    stopVoices();
+    clipBtn = btn;
+    btn.classList.add("speaking");
+    let src = CLIPS[key];
+    try {
+      if (!src) {
+        if (!SAY[key]) throw new Error("no text");
+        btn.classList.add("loading");
+        src = await phononUrl(SAY[key]);
+        btn.classList.remove("loading");
+      }
+      if (clipBtn !== btn) return;  // another button was tapped while this one loaded
+      const a = clipAudio = new Audio(src);  // one element per play, so a late event can't touch the next button
+      const done = () => btn.classList.remove("speaking");
+      a.addEventListener("ended", done);
+      a.addEventListener("pause", done);
+      a.addEventListener("error", done);
+      await a.play();
+    } catch (e) {
+      btn.classList.remove("speaking", "loading");
+      btn.title = "Audio isn't available right now. Try again in a bit.";
+    }
   }
   // Read-Aloud with the pre-built Phonon track: the voice reads a spoken script
   // ("sixty" for "60"); each display word belongs to a sentence with known start/end
@@ -218,32 +264,91 @@
         if (wi !== lit) { if (lit >= 0) spans[lit].classList.remove("reading"); if (wi >= 0) spans[wi].classList.add("reading"); lit = wi; }
         if (!raAudio.paused) raFrame = requestAnimationFrame(follow);
       };
-      raAudio.addEventListener("play", () => { $$(".speaking").forEach((x) => x.classList.remove("speaking")); btn.classList.add("speaking"); cancelAnimationFrame(raFrame); raFrame = requestAnimationFrame(follow); });
+      raAudio.addEventListener("play", () => { btn.classList.add("speaking"); cancelAnimationFrame(raFrame); raFrame = requestAnimationFrame(follow); });
       raAudio.addEventListener("pause", () => { btn.classList.remove("speaking"); cancelAnimationFrame(raFrame); });
       raAudio.addEventListener("ended", () => { btn.classList.remove("speaking"); clear(); lit = -1; raAudio.currentTime = 0; });
       raAudio.addEventListener("error", () => { btn.classList.remove("speaking"); RA.broken = true; });
     }
-    if (synth) synth.cancel();
+    stopVoices();
+    clipBtn = null;
     raAudio.play().catch(() => {});
   }
   $$(".btn-speak").forEach((b) => b.addEventListener("click", () => {
-    if (raAudio && !raAudio.paused && b.dataset.sayEl === "story") { raAudio.pause(); return; }
-    if (b.classList.contains("speaking")) { if (synth) synth.cancel(); b.classList.remove("speaking"); return; }
-    if (raAudio && !raAudio.paused) raAudio.pause();
-    if (b.dataset.sayEl === "story" && RA && !RA.broken) { playStory(b); return; }
-    if (b.dataset.sayEl === "story") {
-      const spans = $$("#story .w");
-      const starts = []; let pos = 0;
-      spans.forEach((s) => { starts.push(pos); pos += s.textContent.length + 1; });
-      const text = spans.map((s) => s.textContent).join(" ");
-      speak(text, parseFloat(b.dataset.rate), b, (ci) => {
-        spans.forEach((s) => s.classList.remove("reading"));
-        if (ci < 0) return;
-        let i = starts.findIndex((st, k) => ci >= st && (k === starts.length - 1 || ci < starts[k + 1]));
-        if (i >= 0) spans[i].classList.add("reading");
-      });
-    } else speak(b.dataset.say, parseFloat(b.dataset.rate), b);
+    const key = b.dataset.clip;
+    if (b.classList.contains("speaking")) { stopVoices(); clipBtn = null; return; }  // tap again = stop
+    if (key === "story" && RA && !RA.broken) { playStory(b); return; }
+    playClip(key, b);  // story without its track falls back to on-demand Phonon (no word highlight)
   }));
+
+  /* ---------- Read-Aloud: tap a word -> hear it (Phonon) + see what it means here ---------- */
+  // Click/tap only (never hover). The meaning comes from the edition's glossary (written for this
+  // story); the audio is the word's pre-built Phonon clip, or the audio server if it's missing.
+  (() => {
+    const story = $("#story");
+    if (!story) return;
+    const G = D.gloss || {};
+    const tip = document.createElement("div");
+    tip.className = "word-tip";
+    tip.hidden = true;
+    tip.setAttribute("role", "dialog");
+    document.body.appendChild(tip);
+    let openFor = null;
+    const recording = () => $("#rec-btn")?.getAttribute("aria-pressed") === "true";
+    function close() {
+      if (!openFor) return;
+      tip.hidden = true;
+      openFor.classList.remove("tip-open");
+      if (clipBtn && tip.contains(clipBtn)) stopVoices();
+      openFor = null;
+    }
+    function place(w) {
+      tip.classList.remove("below");
+      const r = w.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight, pad = 8;
+      const cx = r.left + r.width / 2;
+      const left = Math.min(Math.max(pad, cx - tw / 2), document.documentElement.clientWidth - tw - pad);
+      let top = r.top - th - 14;
+      if (top < pad) { top = r.bottom + 14; tip.classList.add("below"); }
+      tip.style.left = `${left + scrollX}px`;
+      tip.style.top = `${top + scrollY}px`;
+      tip.style.setProperty("--ax", `${Math.min(Math.max(18, cx - left), tw - 18)}px`);
+    }
+    function sayWord(key, btn) {
+      if (recording()) { btn.title = "Paused while you record"; return; }  // the mic would hear it
+      playClip(`w:${key}`, btn);
+    }
+    function open(w) {
+      const key = w.dataset.w;
+      if (!key) return;
+      openFor = w;
+      w.classList.add("tip-open");
+      const g = G[key], shown = w.textContent.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+      tip.setAttribute("aria-label", `${shown}: meaning`);
+      tip.innerHTML =
+        `<button type="button" class="tip-x" aria-label="Close">×</button>` +
+        `<div class="tip-head"><b class="tip-word">${esc(shown)}</b>` +
+        (g ? `<span class="tip-pos">${esc(g.pos)}</span>` : "") +
+        `<button type="button" class="tip-say" aria-label="Say “${esc(shown)}” again">🔊</button></div>` +
+        `<p class="tip-meaning">${g ? esc(g.meaning) : "The meaning of this word isn't ready yet. Tap 🔊 to hear it."}</p>`;
+      tip.hidden = false;
+      place(w);
+      const say = $(".tip-say", tip);
+      say.addEventListener("click", (ev) => { ev.stopPropagation(); sayWord(key, say); });
+      $(".tip-x", tip).addEventListener("click", (ev) => { ev.stopPropagation(); close(); });
+      sayWord(key, say);
+    }
+    story.addEventListener("click", (ev) => {
+      const w = ev.target.closest(".w");
+      if (!w) return;
+      ev.stopPropagation();
+      const same = w === openFor;
+      close();
+      if (!same) open(w);
+    });
+    tip.addEventListener("click", (ev) => ev.stopPropagation());
+    document.addEventListener("click", close);
+    document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") close(); });
+    addEventListener("resize", () => { if (openFor) place(openFor); });
+  })();
 
   /* ---------- Comic: panels reveal one by one (P4) ---------- */
   (() => {
@@ -454,7 +559,13 @@
       const cov = Math.round(100 * (f.coverage || 0));
       return `${cov >= 80 ? "🎉 Nice reading!" : "👍 Good try!"} You read ${cov}% of the story` +
         (n ? `; ${n} word${n === 1 ? "" : "s"} to practise ${n === 1 ? "is" : "are"} highlighted below.` : " with no stumbles! 🌟") +
-        ` <b>${r.score}/${r.max}</b>`;
+        ` <b>${r.score}/${r.max}</b>` + fluencyMsg(f.fluency);
+    }
+    function fluencyMsg(fl) {  // speaking skill: fillers (uh/um/hmm), long pauses, pace
+      if (!fl) return "";
+      const fw = Object.entries(fl.filler_words || {}).map(([w, n]) => `“${esc(w)}” ×${n}`).join(", ");
+      return `<span class="fluency">🗣️ <b>${fl.fillers}</b> filler${fl.fillers === 1 ? "" : "s"}${fw ? ` (${fw})` : ""}` +
+        ` · <b>${fl.long_pauses}</b> long pause${fl.long_pauses === 1 ? "" : "s"} · <b>${Math.round(fl.wpm)}</b> words/min</span>`;
     }
     async function upload(blob, secs) {
       msg.hidden = false; msg.textContent = "⏳ Listening to your reading…";

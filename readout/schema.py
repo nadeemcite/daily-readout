@@ -93,6 +93,12 @@ class Interview(Strict):
     demo_grade: DemoGrade | None = None  # P1 samples only: stand-in until the grading API (P3)
 
 
+class GlossEntry(Strict):
+    """What a story word means *as it is used in that story* (tap a word on the page to see it)."""
+    pos: str = Field(min_length=1, max_length=20)
+    meaning: str = Field(min_length=2, max_length=160)
+
+
 class ReadAloud(Strict):
     title: str
     kind: Literal["story", "news"]
@@ -102,6 +108,9 @@ class ReadAloud(Strict):
     speak: str | None = None
     tricky_words: list[str] = []
     demo_stumbles: list[str] = []  # P1 only: stand-in until server STT (P3)
+    # story word key (speech.bare) -> meaning in context. Filled by one model call at generation time
+    # (`readout glossary` backfills older editions); a word without an entry still plays its audio.
+    glossary: dict[str, GlossEntry] = {}
 
     @model_validator(mode="after")
     def _length(self) -> "ReadAloud":

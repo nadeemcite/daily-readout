@@ -297,7 +297,8 @@ def test_transcribe_logs_cost_and_errors(env):
                             transport=lambda a, ct: {"text": "hello", "duration": 60.0, "words": [], "_model": "whisper-1"})
     assert tr["text"] == "hello"
     row = env.st.one("SELECT model, cost_usd, ok FROM llm_calls WHERE purpose = 'stt'")
-    assert row["model"] == "whisper-1" and float(row["cost_usd"]) == pytest.approx(0.006) and row["ok"]
+    per_min = float(grading.settings()["stt"]["usd_per_minute"])
+    assert row["model"] == "whisper-1" and float(row["cost_usd"]) == pytest.approx(per_min) and row["ok"]
 
     def boom(a, ct):
         raise grading.STTError("HTTP 500")

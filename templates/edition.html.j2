@@ -136,8 +136,8 @@
       <h2 class="word">{{ w.word }}</h2>
       <p class="pron"><span class="pos">{{ w.part_of_speech }}</span> <span class="ipa">{{ w.ipa }}</span> · <span class="say">{{ w.say_it }}</span></p>
       <div class="speak-row">
-        <button type="button" class="btn btn-speak" data-say="{{ w.word }}" data-rate="0.8">🔊 Say it</button>
-        <button type="button" class="btn btn-ghost btn-speak" data-say="{{ w.word }}" data-rate="0.45">🐢 Slowly</button>
+        <button type="button" class="btn btn-speak" data-clip="word">🔊 Say it</button>
+        <button type="button" class="btn btn-ghost btn-speak" data-clip="wordSlow">🐢 Slowly</button>
       </div>
     </div>
     <div class="word-art art-{{ w.illustration }}" aria-hidden="true">{{ word_art(w.illustration) }}</div>
@@ -146,7 +146,7 @@
   <p class="hinglish"><span>Hinglish hint</span> {{ w.hinglish_hint }}</p>
   <ul class="examples">
     {% for ex in w.examples %}
-    <li><button type="button" class="mini-speak btn-speak" data-say="{{ ex }}" aria-label="Read example aloud">🔊</button>
+    <li><button type="button" class="mini-speak btn-speak" data-clip="ex{{ loop.index0 }}" aria-label="Read example aloud">🔊</button>
       <span>{{ ex|highlight(w.word) }}</span></li>
     {% endfor %}
   </ul>
@@ -265,17 +265,17 @@
   <div class="rec">
     <button type="button" class="rec-btn" id="rec-btn" aria-pressed="false"><span class="dot"></span><span class="rec-label">Record</span></button>
     <span class="rec-time" id="rec-time">0:00</span>
-    <button type="button" class="btn btn-small btn-ghost btn-speak" data-say-el="story" data-rate="0.95">🔊 Hear it first</button>
+    <button type="button" class="btn btn-small btn-ghost btn-speak" data-clip="story">🔊 Hear it first</button>
   </div>
   <audio id="rec-audio" controls hidden></audio>
   <p class="rec-msg" id="rec-msg" hidden></p>
   <div class="story" id="story">
     {%- for word in ra.text.split(' ') -%}
-      {%- set bare = word|lower|replace(',', '')|replace('.', '')|replace(':', '')|replace(';', '') -%}
-      <span class="w{{ ' tricky' if bare in ra.tricky_words else '' }}" data-w="{{ bare }}">{{ word }}</span>{{ ' ' }}
+      {%- set key = word|bare -%}
+      <span class="w{{ ' tricky' if key in ra.tricky_words else '' }}" data-w="{{ key }}">{{ word }}</span>{{ ' ' }}
     {%- endfor -%}
   </div>
-  <p class="legend"><span class="tricky">dotted</span> = tricky words · <span class="stumble">highlighted</span> = words you stumbled on</p>
+  <p class="legend">👆 Tap any word to hear it and see what it means · <span class="tricky">dotted</span> = tricky words · <span class="stumble">highlighted</span> = words you stumbled on</p>
 </section>
 {% endif %}
 

@@ -159,6 +159,8 @@ def _openai_transport(audio: bytes, content_type: str) -> dict[str, Any]:
     fields = [("model", model), ("language", "en"), ("temperature", "0")]
     if model == "whisper-1":
         fields += [("response_format", "verbose_json"), ("timestamp_granularities[]", "word")]
+        if prompt := (settings().get("stt") or {}).get("prompt"):  # disfluent prompt: keep uh/um/hmm
+            fields += [("prompt", prompt)]
     else:
         fields += [("response_format", "json")]
     body = b"".join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields)
@@ -178,6 +180,47 @@ def _openai_transport(audio: bytes, content_type: str) -> dict[str, Any]:
     return data
 
 
+ELEVEN_URL = "https://api.elevenlabs.io/v1/speech-to-text"
+
+
+def _elevenlabs_transport(audio: bytes, content_type: str) -> dict[str, Any]:
+    """ElevenLabs Scribe: verbatim transcript (keeps uh/um/hmm, false starts) with word timings.
+    enable_logging=false asks ElevenLabs not to keep the audio or transcript in its request history."""
+    from .secrets import get_secret
+
+    key = get_secret("elevenlabs_api_key")
+    cfg = settings().get("stt") or {}
+    model = cfg.get("model") if cfg.get("provider") == "elevenlabs" else "scribe_v3"
+    b = uuid.uuid4().hex
+    fields = [("model_id", model), ("language_code", "en"), ("timestamps_granularity", "word"),
+              ("tag_audio_events", "true"), ("no_verbatim", "false"), ("diarize", "false")]
+    body = b"".join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields)
+    body += (f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="read.{_ext(content_type)}"\r\n'
+             f"Content-Type: {content_type.split(';')[0]}\r\n\r\n").encode() + audio + f"\r\n--{b}--\r\n".encode()
+    url = ELEVEN_URL + ("?enable_logging=false" if cfg.get("zero_retention", True) else "")
+    req = urllib.request.Request(url, data=body, method="POST",
+                                 headers={"xi-api-key": key, "Content-Type": f"multipart/form-data; boundary={b}"})
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r:
+            data = json.load(r)
+    except urllib.error.HTTPError as e:
+        raise STTError(f"ElevenLabs STT HTTP {e.code}: {e.read()[:200].decode('utf-8', 'replace')}") from None
+    except (urllib.error.URLError, TimeoutError) as e:
+        raise STTError(f"ElevenLabs STT unreachable: {e}") from None
+    words, events = [], []
+    for w in data.get("words") or []:
+        item = {"word": str(w.get("text", "")).strip(), "start": float(w.get("start") or 0), "end": float(w.get("end") or 0)}
+        if w.get("type") == "word" and item["word"]:
+            words.append(item)
+        elif w.get("type") == "audio_event":
+            events.append(item)
+    return {"text": data.get("text") or "", "words": words, "events": events,
+            "duration": max((w["end"] for w in words + events), default=0) or None, "_model": model}
+
+
+_TRANSPORTS = {"openai": "_openai_transport", "elevenlabs": "_elevenlabs_transport"}  # looked up at call time
+
+
 def transcribe(audio: bytes, content_type: str, *, seconds: float, day: date | None = None, store: Any = None,
                transport: SttTransport | None = None) -> dict[str, Any]:
     """{'text', 'words': [{'word','start','end'}], 'model'}; logs the call (cost by audio minutes)."""
@@ -188,7 +231,7 @@ def transcribe(audio: bytes, content_type: str, *, seconds: float, day: date | N
              "cost_usd": round(max(seconds, 1) / 60 * float(cfg.get("usd_per_minute", 0.006)), 6),
              "cached": False, "ok": True, "duration_ms": 0}
     try:
-        data = (transport or _openai_transport)(audio, content_type)
+        data = (transport or globals()[_TRANSPORTS[cfg.get("provider", "openai")]])(audio, content_type)
     except STTError as e:
         entry.update(ok=False, error=str(e)[:300], cost_usd=0.0, duration_ms=int(1000 * (time.monotonic() - t0)))
         llm._log(entry, store)
@@ -198,7 +241,44 @@ def transcribe(audio: bytes, content_type: str, *, seconds: float, day: date | N
     entry["duration_ms"] = int(1000 * (time.monotonic() - t0))
     entry["model"] = data.get("_model", entry["model"])
     llm._log(entry, store)
-    return {"text": str(data.get("text") or ""), "words": data.get("words") or [], "model": entry["model"]}
+    return {"text": str(data.get("text") or ""), "words": data.get("words") or [], "events": data.get("events") or [],
+            "model": entry["model"]}
+
+
+# ---------------------------------------------------------------- fluency (fillers, pauses, pace)
+FILLERS = {"uh", "um", "umm", "uhm", "hmm", "hm", "mm", "mhm", "er", "erm", "ah", "eh"}
+LONG_PAUSE_S = 0.7
+
+
+def _bare(w: str) -> str:
+    return re.sub(r"[^a-z']", "", w.lower())
+
+
+def is_filler(w: str) -> bool:
+    return _bare(w) in FILLERS
+
+
+def fluency(words: list[dict[str, Any]], events: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Speaking-skill numbers from a verbatim, word-timed transcript: fillers (uh/um/hmm), long silent
+    pauses, pace and repeats. Comparable day to day only with the same STT model (scribe keeps fillers)."""
+    ws = [w for w in words if _bare(str(w.get("word", "")))]
+    if not ws:
+        return {}
+    minutes = max((ws[-1]["end"] - ws[0]["start"]) / 60, 1 / 60)
+    fill = [w for w in ws if is_filler(w["word"])]
+    spoken_ws = [w for w in ws if not is_filler(w["word"])]
+    pauses = [round(b["start"] - a["end"], 2) for a, b in zip(ws, ws[1:]) if b["start"] - a["end"] >= LONG_PAUSE_S]
+    repeats = sum(1 for a, b in zip(spoken_ws, spoken_ws[1:]) if _bare(a["word"]) == _bare(b["word"]))
+    counts: dict[str, int] = {}
+    for w in fill:
+        counts[_bare(w["word"])] = counts.get(_bare(w["word"]), 0) + 1
+    return {
+        "fillers": len(fill), "filler_words": counts, "fillers_per_min": round(len(fill) / minutes, 2),
+        "long_pauses": len(pauses), "pauses_per_min": round(len(pauses) / minutes, 2),
+        "longest_pause": max(pauses, default=0.0), "wpm": round(len(spoken_ws) / minutes, 1),
+        "repeats": repeats, "events": [str(e.get("word", "")) for e in (events or [])][:20],
+        "minutes": round(minutes, 2),
+    }
 
 
 # ---------------------------------------------------------------- stumble detection

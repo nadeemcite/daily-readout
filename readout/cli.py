@@ -1,4 +1,4 @@
-"""Command line: readout {migrate,dbcheck,secrets,render,tts,serve,generate,wordbank-import,papers-sync,edition-token,link,usage}."""
+"""Command line: readout {migrate,dbcheck,secrets,render,tts,serve,generate,wordbank-import,papers-sync,edition-token,link,glossary,usage,...}."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("render", help="render edition JSON to static HTML")
     r.add_argument("content", nargs="*", help="edition JSON files (default: content/editions/*.json)")
     r.add_argument("--no-audio", action="store_true", help="skip building Phonon Read-Aloud audio")
-    t = sub.add_parser("tts", help="(re)build Phonon Read-Aloud audio")
+    t = sub.add_parser("tts", help="(re)build Phonon audio: Read-Aloud track + Word Wall clips")
     t.add_argument("content", nargs="*", help="edition JSON files (default: all)")
     t.add_argument("--force", action="store_true", help="rebuild even if the script did not change")
     v = sub.add_parser("serve", help="run the FastAPI app")
@@ -36,6 +36,11 @@ def main(argv: list[str] | None = None) -> int:
     an = sub.add_parser("animate", help="P4: add animation fields to an existing edition (one model call), then render")
     an.add_argument("--date", help="YYYY-MM-DD (default: today)")
     an.add_argument("--no-render", action="store_true")
+    gl = sub.add_parser("glossary", help="add tap-a-word meanings to existing editions (one model call each), "
+                                         "build the word clips, then render")
+    gl.add_argument("--date", action="append", help="YYYY-MM-DD (repeatable; default: every edition without one)")
+    gl.add_argument("--force", action="store_true", help="rewrite a glossary that already exists")
+    gl.add_argument("--no-render", action="store_true")
     u = sub.add_parser("usage", help="LLM tokens + cost for a date")
     u.add_argument("--date")
     # ---- P5 automation
@@ -100,11 +105,13 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         for f in [Path(c) for c in a.content] or sorted(CONTENT_DIR.glob("*.json")):
             ed = load_edition(f)
-            if ed.read_aloud is None:
-                continue
             t0 = time.time()
-            m = tts.build_read_audio(ed, force=a.force)
-            print(f"{ed.date}: {m['file']} {m['duration']:.0f}s audio, voice {m['voice']}, {time.time() - t0:.0f}s")
+            clips = tts.build_clips(ed, force=a.force)
+            story = ""
+            if ed.read_aloud is not None:
+                m = tts.build_read_audio(ed, force=a.force)
+                story = f"{m['file']} {m['duration']:.0f}s audio + "
+            print(f"{ed.date}: {story}{len(clips)} clips, voice {tts.settings()['voice']}, {time.time() - t0:.0f}s")
     elif a.cmd == "generate":
         return _generate(a)
     elif a.cmd == "wordbank-import":
@@ -137,6 +144,22 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  llm today: {u['calls']} calls, ${u['cost_usd']:.4f}")
         if not a.no_render:
             render_all()
+    elif a.cmd == "glossary":
+        from datetime import date as _date
+
+        from . import glossary
+        from .render import CONTENT_DIR, render_all
+
+        days = [_day(d) for d in a.date] if a.date else [_date.fromisoformat(f.stem) for f in sorted(CONTENT_DIR.glob("*.json"))]
+        for day in days:
+            try:
+                ed, n = glossary.backfill(day, force=a.force)
+            except Exception as e:  # noqa: BLE001 - report and go on to the next edition
+                print(f"glossary {day}: failed ({str(e)[:200]})")
+                continue
+            print(f"glossary {day}: {n} words" if ed.read_aloud else f"glossary {day}: no Read-Aloud story")
+        if not a.no_render:
+            render_all(audio=True)  # builds the new word clips too
     elif a.cmd == "usage":
         from . import llm
         from .store import Store

@@ -63,6 +63,26 @@ API (all JSON, ≤16 KB):
 - `POST /api/submit {date}` — total, streak, badges, Lafzi spaced repetition (first submit only), and the
   commit-3 hook (numbers-only summary in `data/score-summaries/`, committed to `public/scores/` when armed).
 
+Voice: **Phonon only** (Gradium `phonon-31m-en`). The browser's own speech voice is never used.
+- Pre-built, when an edition is rendered (`readout render`, `readout daily`, `readout tts`), through `ptts` in-process:
+  the Read-Aloud story track plus Word Wall clips (`word`, `wordSlow` = the same clip slowed with ffmpeg `atempo`,
+  `ex0`/`ex1`). Clips are content-hashed in `data/audio/<date>/clip-*.mp3` and copied next to the edition page.
+- On demand, for text with no pre-built clip: the page calls `POST /api/speak {text}` (signed in, ≤2000 chars,
+  30 per 10 min / 200 per day). The app forwards it to the local audio server (`~/projects/audio-server`, same
+  Phonon model, OpenAI-style `POST /v1/audio/speech`) at `tts.server_url` (default `http://127.0.0.1:8430`; env
+  `READOUT_AUDIO_SERVER_URL` overrides it). Results are cached in `data/audio/ondemand/`. A token (secret
+  `audio_server_token`) is sent only to a non-local URL; the browser never sees the server or the token.
+- Speech-to-text for his recordings: OpenAI `whisper-1` (~$0.006/min) with a filler-filled `stt.prompt`, so it
+  writes uh/um/hmm instead of tidying them away. `grading.fluency` counts fillers, long pauses (≥0.7 s), words per
+  minute and repeats; saved as `feedback.fluency` in the read response and shown under the score. Fillers are removed
+  before stumble detection. ElevenLabs Scribe v3 is wired in (`provider: elevenlabs`) but off: on this plan it keeps
+  every recording in the account history (zero-retention needs Enterprise).
+- Tap a word in the Read-Aloud story (click/tap only, never hover): a tooltip shows the word, its part of speech
+  and what it means *in that story*, and the word's own Phonon clip plays (`w:<word>` clips, about 100 per
+  edition, ~30 s of synthesis). Audio is skipped while he is recording. The meanings are the edition's
+  `read_aloud.glossary`, written by one extra model call at generation time (temperature 0; never fatal: a word
+  with no meaning still plays). `readout glossary [--date D] [--force]` backfills older editions, then renders.
+
 P4 (animations):
 
 ```bash

@@ -4,6 +4,7 @@
   POST /api/response  one section's answer -> validated, scored/graded, upserted (one per edition item)
   POST /api/grade     re-grade a stored text answer (after a rules fallback)
   POST /api/read      Read-Aloud recording (raw audio body) -> speech-to-text -> stumbled words
+  POST /api/speak     text with no pre-built clip -> Phonon MP3 from the local audio server
   POST /api/submit    "I'm done": total score, streak, badges, spaced repetition, commit-3 hook
   POST /api/wish      Curiosity Inbox (P2)
 Everything except /healthz, /assets/, /login and /auth/* needs a Google sign-in (auth.py)."""
@@ -19,7 +20,7 @@ from collections import defaultdict, deque
 from typing import Any, Callable
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
@@ -367,15 +368,43 @@ async def api_read(request: Request) -> JSONResponse:
             tr = grading.transcribe(audio, ctype, seconds=seconds or 60, day=day, store=c.st)
         except grading.STTError:
             raise ApiError("could not listen to the recording right now", 502) from None
-        r = grading.find_stumbles(c.ed.read_aloud.text, tr["text"], tr["words"])
+        # fillers (uh/um/hmm) are scored as fluency, not as reading mistakes
+        spoken = [w for w in tr["words"] if not grading.is_filler(str(w.get("word", "")))]
+        text = " ".join(str(w["word"]) for w in spoken) if tr["words"] else tr["text"]
+        r = grading.find_stumbles(c.ed.read_aloud.text, text, spoken)
         pts = grading.read_points(r["coverage"], r["accuracy"], scoring.BASE_MAX["read"])
         fb = {k: r[k] for k in ("stumbles", "stumble_idx", "coverage", "accuracy", "read_words")}
+        if flu := grading.fluency(tr["words"], tr.get("events")):
+            fb["fluency"] = flu
         scoring.save(c, "read", {"transcript": tr["text"][:6000], "seconds": round(seconds, 1)}, pts,
                      scoring.BASE_MAX["read"], None, fb, tr["model"])
         return {"score": pts, "max": scoring.BASE_MAX["read"], "feedback": fb, "graded_by": tr["model"],
                 "stored": c.edition_id is not None}
 
     return JSONResponse({"ok": True, "key": "read", **await run_in_threadpool(_with_ctx, day, run)})
+
+
+SPEAK_LIMIT = RateLimiter(((30, 600), (200, 86400)))  # on-demand Phonon (cache hits count too)
+
+
+@app.post("/api/speak")
+@_api
+async def api_speak(request: Request) -> Response:
+    """{text} -> audio/mpeg in the edition's Phonon voice, from the local audio server.
+    Only for text with no pre-built clip; the page never uses another voice."""
+    from . import audio_server
+
+    data = await _json_body(request)
+    if set(data) - {"text"}:
+        raise ApiError("unexpected fields")
+    text = str(data.get("text") or "")
+    if not SPEAK_LIMIT.allow(client_ip(request)):
+        raise ApiError("too many audio requests, try again later", 429)
+    try:
+        audio = await run_in_threadpool(audio_server.speak, text)
+    except audio_server.AudioServerError as e:
+        raise ApiError(str(e), e.status) from None
+    return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=86400"})
 
 
 @app.post("/api/submit")
