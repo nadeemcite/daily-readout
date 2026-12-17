@@ -70,3 +70,28 @@ secrets:
   todoist_token:    {env: READOUT_TODOIST_TOKEN,    gsm: todist_api_key}   # sic
   github_token:     {env: READOUT_GITHUB_TOKEN,     gsm: readout-github-token}
   edition_token:    {env: READOUT_EDITION_TOKEN,    gsm: readout_edition_token}
+
+# Automation (P5). A systemd user timer fires at 14:00 and 15:30 UTC; `readout daily` runs only when it is
+# run_at in Nadeem's local timezone for that date (see timezone_schedule), so the ICT->IST switch on
+# 21 Dec 2026 needs no edit. Nothing runs, commits or pushes until `readout automation arm`.
+automation:
+  run_at: "21:00"
+  window_minutes: 45          # accept a late timer start up to 21:44 local
+  fire_utc: ["14:00", "15:30"]
+  repo: "."                   # git repo the public files are committed to
+  remote: origin
+  branch: main
+  public_dir: public          # ONLY public-safe derived files live here (no word-bank words, no answers)
+  todoist:
+    enabled: true
+    content: "📰 Reading Task"
+    label: reading
+    due_local: "01:30"        # next day, local time
+    reminder_local: "22:30"   # same evening; best effort (time reminders need Todoist Pro)
+    link_with_token: true     # the description link logs him in once; it is never logged or printed
+  sunday:
+    cover_model: "gpt-image-2"
+    cover_size: "1024x1024"
+    cover_quality: "low"
+    cover_format: "webp"
+    usd_per_cover_estimate: 0.02
