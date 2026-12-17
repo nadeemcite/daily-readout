@@ -51,3 +51,24 @@ API (all JSON, ≤16 KB):
   (Ollama has no audio model) → stumbled words.
 - `POST /api/submit {date}` — total, streak, badges, Lafzi spaced repetition (first submit only), and the
   commit-3 hook stub (numbers-only summary in `data/score-summaries/`; P5 commits it).
+
+P4 (animations):
+
+```bash
+(cd frontend && npm ci && npm run build)          # three.js scenes -> static/js/tech3d.js (tracked; rebuild after edits)
+.venv/bin/python -m readout animate --date YYYY-MM-DD   # add P4 art fields to an older edition (1 small model call)
+```
+
+- Word Wall: one animated SVG per motif (`templates/partials/word_art.j2`, 13 motifs). The model picks the motif
+  from a fixed list; if it doesn't, `scenes.motif_for` matches the meaning. Tap the art to replay it.
+- Tech Word: the scene is chosen in code: term `animation:` in `topics.yaml` > topic `scene:` > keyword match
+  (wishes) > the plain step-through. Seven three.js scenes (`frontend/tech3d/`: attention, vectors, chunks,
+  agent_loop, layers, pipeline, sampling) plus the KV-cache demo. The model only writes the 3–8 object labels and
+  the step captions (about 5 s a step, 15–30 s total); labels that don't fit fall back to the step-through.
+  The bundle (MIT three.js, ~150 KB gzip) is self-hosted and lazy-loaded near the card. Without WebGL the step chips
+  still work on their own.
+- Comic: SVG backdrops for 7 scenes, 10 props, SFX bursts and actor actions (`templates/partials/comic.j2`), all picked
+  from fixed lists in the model's JSON. The panels reveal one by one.
+- Everything respects `prefers-reduced-motion`: CSS motion is off, and 3D tweens snap and render only on change.
+- Manim is not used. On this aarch64 host it needs moderngl/pycairo built from source (a C++ compiler and the
+  cairo/pango dev headers), which would mean system packages.
