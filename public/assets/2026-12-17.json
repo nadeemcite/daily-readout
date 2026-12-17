@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-17",
+  "edition_no": 2,
+  "page": {
+    "index.html": {
+      "sha256": "58e1b93aaceaf924",
+      "bytes": 50877
+    },
+    "read-45942573ce.mp3": {
+      "sha256": "af7f07d57bb3d4bc",
+      "bytes": 644781
+    }
+  },
+  "bundles": {
+    "js/edition.js": {
+      "sha256": "9aa8c94dfaf57325",
+      "bytes": 39141
+    },
+    "js/tech3d.js": {
+      "sha256": "2eb7158336a51c82",
+      "bytes": 587823
+    },
+    "css/edition.css": {
+      "sha256": "99b76959aa64a7df",
+      "bytes": 50582
+    }
+  },
+  "cover": null
+}
