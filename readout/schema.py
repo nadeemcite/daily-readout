@@ -229,6 +229,7 @@ class Sunday(Strict):
     mega_quiz: list[MCQ] = Field(min_length=3)
     report: list[WeekDay] = Field(min_length=1, max_length=7)
     teacher_note: str
+    cover_image: str | None = Field(default=None, pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{12}\.(webp|png|jpeg)$")
 
 
 class Edition(Strict):

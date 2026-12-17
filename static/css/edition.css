@@ -502,6 +502,7 @@ textarea:focus, input[type=text]:focus { outline: none; box-shadow: 0 0 0 4px va
 .cover-art .sun { width: 26%; aspect-ratio: 1; border-radius: 50%; background: var(--sun); border: var(--bw) solid var(--ink); left: 37%; top: 16%; animation: rise 6s ease-in-out infinite alternate; }
 .cover-art .ray { width: 6px; height: 30%; background: var(--orange); left: 50%; top: 4%; transform-origin: 50% 120%; border-radius: 3px; }
 .cover-art .r1 { transform: rotate(-35deg); } .cover-art .r2 { transform: rotate(0); } .cover-art .r3 { transform: rotate(35deg); }
+.cover-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .cover-art .cloud { height: 14%; width: 22%; background: var(--white); border: var(--bw) solid var(--ink); border-radius: 999px; animation: drift 12s linear infinite alternate; }
 .cover-art .c1 { top: 12%; left: 6%; } .cover-art .c2 { top: 30%; right: 6%; width: 18%; animation-duration: 9s; }
 .cover-art .hill { border: var(--bw) solid var(--ink); border-radius: 50% 50% 0 0; bottom: -40%; }

@@ -80,16 +80,19 @@
 <!-- ============ SUNDAY SPECIAL ============ -->
 <section class="card c-sunday span-12" id="sunday" data-section="sunday">
   <div class="sunday-cover">
+    {% if s.cover_image %}
+    <div class="cover-art cover-img"><img src="cover.{{ s.cover_image.rsplit('.', 1)[1] }}" alt="Sunday cover illustration" width="1024" height="1024" decoding="async"></div>
+    {% else %}
     <div class="cover-art" aria-hidden="true">
       <span class="sun"></span><span class="ray r1"></span><span class="ray r2"></span><span class="ray r3"></span>
       <span class="cloud c1"></span><span class="cloud c2"></span>
       <span class="hill h1"></span><span class="hill h2"></span>
     </div>
+    {% endif %}
     <div class="cover-text">
       <span class="label">🌞 Sunday Special</span>
       <h2>{{ s.cover_title }}</h2>
       <p>{{ s.cover_blurb }}</p>
-      <small class="note">Cover art is a placeholder — the weekly OpenAI cover lands in P5.</small>
     </div>
   </div>
   <div class="sunday-grid">

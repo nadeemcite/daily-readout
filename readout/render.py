@@ -104,6 +104,11 @@ def render_edition(ed: Edition, out_dir: Path) -> Path:
         from . import tts
 
         shutil.copy2(tts.AUDIO_DIR / ed.date.isoformat() / audio["src"], dest.parent / audio["src"])
+    if ed.sunday and ed.sunday.cover_image:  # P5: the weekly OpenAI cover (cached in data/covers)
+        from .sunday import cover_file
+
+        if (src := cover_file(ed)) is not None:
+            shutil.copy2(src, dest.parent / f"cover{src.suffix}")
     return dest
 
 
