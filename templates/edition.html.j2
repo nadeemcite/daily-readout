@@ -1,4 +1,6 @@
 {% from "partials/characters.j2" import pixel, zara %}
+{% from "partials/word_art.j2" import word_art %}
+{% import "partials/comic.j2" as comic %}
 {%- set w = e.word_wall -%}
 {%- set t = e.tech_word -%}
 {%- set iv = e.interview -%}
@@ -135,23 +137,7 @@
         <button type="button" class="btn btn-ghost btn-speak" data-say="{{ w.word }}" data-rate="0.45">🐢 Slowly</button>
       </div>
     </div>
-    <div class="word-art art-{{ w.illustration }}" aria-hidden="true">
-      <svg viewBox="0 0 200 160">
-        <rect x="14" y="18" width="172" height="124" rx="14" class="doc"/>
-        <g class="lines">
-          <rect x="32" y="38" width="120" height="8" rx="4"/><rect x="32" y="56" width="136" height="8" rx="4"/>
-          <rect x="32" y="74" width="96" height="8" rx="4"/><rect x="32" y="92" width="128" height="8" rx="4"/>
-          <rect x="32" y="110" width="80" height="8" rx="4"/>
-        </g>
-        <path class="found" d="M142 104 l4 9 10 1 -8 6 3 10 -9 -6 -9 6 3 -10 -8 -6 10 -1z"/>
-        <g class="glass">
-          <circle cx="0" cy="0" r="26" class="lens"/>
-          <circle cx="0" cy="0" r="26" class="rim"/>
-          <path d="M-8 -12 a14 14 0 0 1 14 -4" class="shine"/>
-          <line x1="19" y1="19" x2="40" y2="40" class="handle"/>
-        </g>
-      </svg>
-    </div>
+    <div class="word-art art-{{ w.illustration }}" aria-hidden="true">{{ word_art(w.illustration) }}</div>
   </div>
   <p class="meaning">{{ w.meaning }}</p>
   <p class="hinglish"><span>Hinglish hint</span> {{ w.hinglish_hint }}</p>
@@ -212,6 +198,11 @@
   </div>
   {% else %}
   <div class="kv-stage steps-stage" id="steps" aria-label="Animation: {{ t.term }} step by step">
+    {% if t.animation != 'steps' %}
+    <div class="scene3d" id="scene3d" data-scene="{{ t.animation }}" data-src="{{ asset('js/tech3d.js') }}">
+      <span class="scene3d-hint" aria-hidden="true">↔ drag to turn</span>
+    </div>
+    {% endif %}
     <ol class="steps-row" id="steps-row">
       {% for st in t.steps %}<li class="step-chip" data-i="{{ loop.index0 }}"><b>{{ loop.index }}</b> {{ st.label }}</li>{% endfor %}
     </ol>
@@ -338,15 +329,17 @@
   <h2 class="comic-title">{{ e.comic.title }}</h2>
   <div class="strip">
     {% for p in e.comic.panels %}
-    <figure class="panel scene-{{ p.scene }}">
+    <figure class="panel scene-{{ p.scene }}" style="--i: {{ loop.index0 }}">
+      {{ comic.backdrop(p.scene) }}
       {% if p.caption %}<figcaption class="cap">{{ p.caption }}</figcaption>{% endif %}
-      <div class="scene-props" aria-hidden="true"></div>
+      {% if p.sfx %}{{ comic.sfx(p.sfx) }}{% endif %}
       <div class="bubbles">
         {% for l in p.lines %}<p class="bubble from-{{ l.who }}"><span class="sr">{{ l.who|capitalize }}: </span>{{ l.text|highlight(w.word) }}</p>{% endfor %}
       </div>
       <div class="cast">
-        {{ zara(p.mood.get('zara', 'happy')) }}
-        {{ pixel(p.mood.get('pixel', 'happy')) }}
+        <div class="actor actor-zara{% if p.actor == 'zara' %} act-{{ p.action }}{% endif %}">{{ zara(p.mood.get('zara', 'happy')) }}{% if p.actor == 'zara' and p.action == 'think' %}<i class="think-dots" aria-hidden="true"><b></b><b></b><b></b></i>{% endif %}</div>
+        {% if p.prop %}{{ comic.prop(p.prop) }}{% endif %}
+        <div class="actor actor-pixel{% if p.actor == 'pixel' %} act-{{ p.action }}{% endif %}">{{ pixel(p.mood.get('pixel', 'happy')) }}{% if p.actor == 'pixel' and p.action == 'think' %}<i class="think-dots" aria-hidden="true"><b></b><b></b><b></b></i>{% endif %}</div>
       </div>
     </figure>
     {% endfor %}

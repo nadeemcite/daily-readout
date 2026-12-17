@@ -245,6 +245,20 @@
     } else speak(b.dataset.say, parseFloat(b.dataset.rate), b);
   }));
 
+  /* ---------- Comic: panels reveal one by one (P4) ---------- */
+  (() => {
+    const strip = $(".strip");
+    if (!strip || matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+    strip.classList.add("anim");
+    const io = new IntersectionObserver((es) => { if (es[0].isIntersecting) { strip.classList.add("in"); io.disconnect(); } }, { threshold: 0.2 });
+    io.observe(strip);
+  })();
+
+  /* ---------- Word Wall art: tap to replay (P4) ---------- */
+  $$(".word-art").forEach((a) => a.addEventListener("click", () => {
+    a.classList.remove("boop"); void a.offsetWidth; a.classList.add("boop");
+  }));
+
   /* ---------- Word Wall sentence ---------- */
   const sent = $("#sentence");
   sent.addEventListener("input", () => { $("#sentence-count").textContent = `${words(sent.value)} words`; });
@@ -357,16 +371,33 @@
     fit();
     window.addEventListener("resize", () => setTimeout(fit, 150));
     if (document.fonts) document.fonts.ready.then(fit);
+    // P4: a three.js scene for this term, loaded only when the card comes near the screen. If WebGL or the
+    // import fails, the box is removed and the plain step-through below still works on its own.
+    let ctl = null;
+    const box = $("#scene3d", stage);
+    if (box) {
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const near = new IntersectionObserver((es) => {
+        if (!es[0].isIntersecting) return;
+        near.disconnect();
+        import(box.dataset.src)
+          .then((m) => m.mount(box, { scene: box.dataset.scene, labels: D.tokens, steps: steps.length, reduced }))
+          .then((c) => { ctl = c; ctl.goto(i, steps.length); })
+          .catch(() => box.remove());
+      }, { rootMargin: "300px" });
+      near.observe(box);
+    }
     function show() {
       chips.forEach((c, k) => { c.classList.toggle("now", k === i); c.classList.toggle("seen", k < i); });
       cap.innerHTML = i < 0 ? "Press play ▶" : capFor(i);
+      if (ctl) ctl.goto(i, steps.length);
     }
     function stop() { clearInterval(timer); timer = null; playBtn.textContent = i >= steps.length - 1 ? "▶ Replay" : "▶ Play"; }
     function tick() { if (i >= steps.length - 1) { stop(); return; } i++; show(); }
     playBtn.addEventListener("click", () => {
       if (timer) { stop(); return; }
       if (i >= steps.length - 1) i = -1;
-      playBtn.textContent = "⏸ Pause"; tick(); timer = setInterval(tick, 3200);
+      playBtn.textContent = "⏸ Pause"; tick(); timer = setInterval(tick, 5000);  // ~5 s a step: 15-30 s
     });
     $("#steps-reset").addEventListener("click", () => { stop(); i = -1; show(); playBtn.textContent = "▶ Play"; });
     chips.forEach((c, k) => c.addEventListener("click", () => { stop(); i = k; show(); }));

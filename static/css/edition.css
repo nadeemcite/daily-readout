@@ -585,3 +585,133 @@ textarea:focus, input[type=text]:focus { outline: none; box-shadow: 0 0 0 4px va
 .asked-q { font: 600 1.05rem/1.4 var(--hand, var(--head)); background: var(--white); border: 2px dashed var(--ink); border-radius: 14px; padding: 8px 12px; display: inline-block; }
 .c-asked .para::first-letter { float: none; font: inherit; background: none; border: 0; padding: 0; margin: 0; }
 .wish-msg.err { color: var(--coral); }
+
+/* ---------- P4: three.js Tech scene (lazy; the step chips below stay the controls) ---------- */
+.scene3d { position: relative; aspect-ratio: 4 / 3; margin: -4px -4px 10px; border-radius: 12px; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 20%, #2b2950 0%, var(--ink) 70%); touch-action: pan-y; }
+.scene3d canvas { display: block; width: 100%; height: 100%; cursor: grab; opacity: 0; transition: opacity .5s; }
+.scene3d.ready canvas { opacity: 1; }
+.scene3d canvas:active { cursor: grabbing; }
+.scene3d::before { content: ""; position: absolute; inset: 0; margin: auto; width: 34px; height: 34px; border-radius: 50%;
+  border: 3px solid rgba(255,255,255,.2); border-top-color: var(--sun); animation: s3spin 1s linear infinite; }
+.scene3d.ready::before { display: none; }
+.scene3d-hint { position: absolute; right: 8px; bottom: 6px; font: 600 .7rem var(--head); color: rgba(255,255,255,.55); pointer-events: none; }
+@keyframes s3spin { to { transform: rotate(1turn); } }
+@media (min-width: 720px) { .scene3d { aspect-ratio: 16 / 10; } }
+@media (prefers-reduced-motion: reduce) { .scene3d canvas { transition: none; } }
+.step-chip { cursor: pointer; }
+
+/* ---------- P4: Word Wall art (one motif per word; tap to replay) ---------- */
+.word-art { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.word-art svg { animation: pop .7s cubic-bezier(.3, 1.6, .5, 1) both; }
+.word-art.boop svg { animation: artboop .6s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes artboop { 30% { transform: scale(.88, 1.08) rotate(-3deg); } 60% { transform: scale(1.06, .94) rotate(2deg); } }
+.word-art * { transform-box: fill-box; transform-origin: center; }
+.word-art .glass, .word-art .found { transform-box: view-box; }
+.word-art .ol { stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+.word-art .f-sun { fill: var(--sun); } .word-art .f-pink { fill: var(--pink); } .word-art .f-sky { fill: var(--sky); }
+.word-art .f-mint { fill: var(--mint); } .word-art .f-coral { fill: var(--coral); } .word-art .f-orange { fill: #ff9f1c; }
+.word-art .f-white { fill: var(--white); } .word-art .f-grape { fill: #7b5cff; } .word-art .f-lime { fill: var(--lime); }
+.word-art .f-gray { fill: #b9b4d6; } .word-art .f-ink { fill: var(--ink); }
+.word-art :is(.wa-rays, .wa-fil, .wa-shine, .wa-stem, .wa-post, .wa-bar, .wa-string, .wa-flagpole, .wa-path, .wa-rain, .wa-ticks, .wa-hand, .wa-waves, .wa-check, .wa-glint) {
+  fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.word-art .wa-shine, .word-art .wa-glint { stroke: var(--white); stroke-width: 5; }
+.word-art .wa-path { stroke-dasharray: 2 9; stroke: var(--white); }
+.word-art .wa-stem { stroke: #2b8a3e; stroke-width: 5; }
+.word-art .wa-check { stroke: var(--white); stroke-width: 10; stroke-dasharray: 90; animation: wa-draw 4s ease-in-out infinite; }
+.word-art .wa-stars circle { fill: var(--sun); animation: wa-tw 2.4s ease-in-out infinite; }
+.word-art .wa-stars circle:nth-child(2n) { animation-delay: -1.2s; }
+.word-art .wa-twinkle { animation: wa-tw 3s ease-in-out infinite; } .word-art .t2 { animation-delay: -1s; } .word-art .t3 { animation-delay: -2s; }
+.word-art .t1 { animation-name: wa-spinpulse; }
+.word-art .wa-dot { animation: bob 2.2s ease-in-out infinite; } .word-art .d2 { animation-delay: -1.1s; }
+.word-art .wa-rocket { animation: wa-hover 2.6s ease-in-out infinite; }
+.word-art .wa-flame { transform-origin: top; animation: wa-flick .25s ease-in-out infinite alternate; }
+.word-art .wa-rays { stroke: var(--sun); stroke-width: 6; animation: wa-tw 1.8s ease-in-out infinite; }
+.word-art .wa-bulb { animation: wa-glow 3s ease-in-out infinite; }
+.word-art .wa-fil { stroke: #ff9f1c; stroke-width: 3; }
+.word-art .wa-grow { transform-origin: bottom; animation: wa-sway 4s ease-in-out infinite; }
+.word-art .wa-leaf.l { transform-origin: right bottom; animation: wa-flap 3s ease-in-out infinite; }
+.word-art .wa-leaf.r { transform-origin: left bottom; animation: wa-flap 3s ease-in-out -1.5s infinite; }
+.word-art .wa-drop { animation: wa-drip 2.8s ease-in infinite; }
+.word-art .wa-beam { transform-box: view-box; transform-origin: 100px 40px; animation: wa-tilt 4s ease-in-out infinite; }
+.word-art .wa-pan { transform-origin: top; animation: wa-tilt 4s ease-in-out infinite reverse; }
+.word-art .wa-pan.pl { transform-box: view-box; transform-origin: 38px 40px; } .word-art .wa-pan.pr { transform-box: view-box; transform-origin: 162px 40px; }
+.word-art .wa-sunrise { animation: wa-rise 5s ease-in-out infinite alternate; }
+.word-art .wa-flag { transform-origin: left; animation: wa-wave 1.2s ease-in-out infinite alternate; }
+.word-art .wa-cloud { animation: wa-drift 5s ease-in-out infinite alternate; }
+.word-art .wa-bolt { animation: wa-flash 3s steps(1) infinite; }
+.word-art .wa-rain { stroke: var(--sky); animation: wa-fall .7s linear infinite; }
+.word-art .wa-heart { animation: wa-beat 1.4s ease-in-out infinite; }
+.word-art .wa-float .h1 { animation: bob 2s ease-in-out infinite; } .word-art .wa-float .h2 { animation: bob 2s ease-in-out -1s infinite; }
+.word-art .wa-hand { transform-box: view-box; transform-origin: 100px 84px; }
+.word-art .mh { animation: wa-turn 6s linear infinite; } .word-art .hh { stroke-width: 6; animation: wa-turn 72s linear infinite; }
+.word-art .wa-piece { animation: wa-snap 4s ease-in-out infinite; }
+.word-art .wa-horn { transform-origin: left; animation: wa-shout 1.6s ease-in-out infinite; }
+.word-art .wa-waves path { stroke: var(--coral); animation: wa-tw 1.6s ease-in-out infinite; }
+.word-art .wa-waves .w2 { animation-delay: .2s; } .word-art .wa-waves .w3 { animation-delay: .4s; }
+.word-art .wa-shield { animation: wa-hover 3s ease-in-out infinite; }
+.word-art .wa-glint { stroke-dasharray: 14 80; animation: wa-glide 3s linear infinite; }
+@keyframes wa-tw { 50% { opacity: .35; transform: scale(.85); } }
+@keyframes wa-spinpulse { 50% { transform: scale(1.12) rotate(12deg); } }
+@keyframes wa-hover { 50% { transform: translateY(-6px); } }
+@keyframes wa-flick { to { transform: scaleY(.7); } }
+@keyframes wa-glow { 50% { filter: drop-shadow(0 0 10px rgba(255, 210, 63, .9)); } }
+@keyframes wa-sway { 50% { transform: rotate(4deg); } 0%, 100% { transform: rotate(-3deg); } }
+@keyframes wa-flap { 50% { transform: rotate(-8deg); } }
+@keyframes wa-drip { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 80% { transform: translateY(70px); opacity: 1; } 100% { transform: translateY(80px); opacity: 0; } }
+@keyframes wa-tilt { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes wa-rise { from { transform: translateY(14px); } to { transform: translateY(-6px); } }
+@keyframes wa-wave { to { transform: skewY(-8deg) scaleX(.9); } }
+@keyframes wa-drift { to { transform: translateX(10px); } }
+@keyframes wa-flash { 0%, 70%, 80%, 100% { opacity: 1; } 75%, 85% { opacity: .1; } }
+@keyframes wa-fall { from { transform: translateY(-6px); opacity: .2; } to { transform: translateY(8px); opacity: 1; } }
+@keyframes wa-beat { 15% { transform: scale(1.1); } 30% { transform: scale(.97); } 45% { transform: scale(1.06); } }
+@keyframes wa-turn { to { transform: rotate(1turn); } }
+@keyframes wa-snap { 0%, 15% { transform: translate(18px, -14px) rotate(8deg); } 45%, 85% { transform: none; } 100% { transform: translate(18px, -14px) rotate(8deg); } }
+@keyframes wa-shout { 50% { transform: scale(1.06) rotate(-3deg); } }
+@keyframes wa-draw { 0% { stroke-dashoffset: 90; } 40%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 90; } }
+@keyframes wa-glide { from { stroke-dashoffset: 94; } to { stroke-dashoffset: 0; } }
+
+/* ---------- P4: comic templates (SVG backdrops, props, SFX, actions; staggered reveal) ---------- */
+.panel .bd { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.panel .cap, .panel .bubbles, .panel .cast { position: relative; z-index: 1; }
+.panel .cap { position: absolute; z-index: 2; }
+.scene-office { background: linear-gradient(#eef4ff 0 70%, #b9b4d6 70%); }
+.scene-space { background: linear-gradient(#141233 0 74%, #6f6b8f 74%); }
+.scene-night .bubble, .scene-space .bubble { box-shadow: 2px 2px 0 rgba(255,255,255,.5); }
+.bd-stars circle { animation: wa-tw 2.6s ease-in-out infinite; } .bd-stars circle:nth-child(3n) { animation-delay: -1.3s; }
+.bd-clouds { animation: wa-drift 7s ease-in-out infinite alternate; }
+.bd-steam { animation: wa-tw 2s ease-in-out infinite; }
+.bd-bubbles circle { animation: wa-up 2s ease-in infinite; } .bd-bubbles circle:nth-child(2) { animation-delay: -.7s; } .bd-bubbles circle:nth-child(3) { animation-delay: -1.4s; }
+.bd-planet { animation: wa-hover 5s ease-in-out infinite; }
+.bd-windows rect { animation: wa-flash 4s steps(1) infinite; }
+@keyframes wa-up { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-30px); opacity: 0; } }
+.cast { gap: 4px; }
+.actor { position: relative; width: 36%; max-width: 140px; }
+.actor .char { width: 100%; max-width: none; }
+.prop { width: 15%; max-width: 64px; align-self: flex-end; margin-bottom: 6%; animation: bob 2.6s ease-in-out infinite; }
+.prop .po { stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; }
+.prop .f-sun { fill: var(--sun); } .prop .f-pink { fill: var(--pink); } .prop .f-sky { fill: var(--sky); } .prop .f-mint { fill: var(--mint); }
+.prop .f-coral { fill: var(--coral); } .prop .f-orange { fill: #ff9f1c; } .prop .f-white { fill: var(--white); } .prop .f-lime { fill: var(--lime); }
+.prop .f-gray { fill: #b9b4d6; } .prop .f-ink { fill: var(--ink); }
+.prop .steam { fill: none; stroke: var(--gray, #6f6b8f); stroke-width: 2.5; stroke-linecap: round; animation: wa-tw 1.6s ease-in-out infinite; }
+.prop .ping { animation: wa-tw 1s ease-in-out infinite; }
+.sfx { position: absolute; z-index: 2; left: 50%; bottom: 20%; margin-left: -12%; width: 24%; max-width: 104px; aspect-ratio: 3 / 2; display: grid; place-items: center; transform: rotate(8deg); }
+.sfx svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sfx path { fill: var(--sun); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+.sfx span { position: relative; font: 700 clamp(.8rem, 3.2vw, 1.05rem)/1 var(--head); color: var(--coral); -webkit-text-stroke: 1px var(--ink); paint-order: stroke fill; text-transform: uppercase; letter-spacing: .5px; }
+.act-jump .char { animation: act-jump 1.4s cubic-bezier(.3, 0, .4, 1) infinite; }
+.act-wave .char { transform-origin: 50% 90%; animation: act-wave 1.2s ease-in-out infinite; }
+.act-run .char { animation: act-run .5s ease-in-out infinite alternate; }
+.act-shrug .char { transform-origin: bottom; animation: act-shrug 2s ease-in-out infinite; }
+.act-think .char { animation: bob 3s ease-in-out infinite; }
+.think-dots { position: absolute; top: -6%; right: 4%; display: flex; gap: 3px; align-items: flex-end; }
+.think-dots b { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--white); border: 2px solid var(--ink); animation: wa-tw 1.2s ease-in-out infinite; }
+.think-dots b:nth-child(2) { width: 11px; height: 11px; animation-delay: .2s; } .think-dots b:nth-child(3) { width: 14px; height: 14px; animation-delay: .4s; }
+@keyframes act-jump { 0%, 60%, 100% { transform: translateY(0) scale(1, 1); } 10% { transform: scale(1.06, .92); } 30% { transform: translateY(-16%) scale(.96, 1.04); } }
+@keyframes act-wave { 50% { transform: rotate(-7deg); } 0%, 100% { transform: rotate(5deg); } }
+@keyframes act-run { from { transform: translateX(-6%) rotate(-4deg); } to { transform: translateX(6%) rotate(-8deg); } }
+@keyframes act-shrug { 0%, 40%, 100% { transform: none; } 55%, 75% { transform: scale(1.05, .93); } }
+/* Panels pop in one after another when the strip scrolls into view (JS adds .anim only with motion allowed). */
+.strip.anim .panel { opacity: 0; translate: 0 18px; transition: opacity .5s ease calc(var(--i) * .45s), translate .5s cubic-bezier(.3, 1.5, .5, 1) calc(var(--i) * .45s); }
+.strip.anim.in .panel { opacity: 1; translate: 0 0; }

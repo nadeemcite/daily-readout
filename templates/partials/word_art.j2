@@ -1,0 +1,91 @@
+{#- P4 Word Wall art: one animated SVG per motif (readout/scenes.py MOTIFS). Flat, ink-outlined, 200x160.
+    Motion is pure CSS (edition.css "P4 word art"), so prefers-reduced-motion stills it. -#}
+{% macro word_art(m) -%}
+<svg viewBox="0 0 200 160" role="presentation">
+{%- if m == 'magnifier' %}
+  <rect x="14" y="18" width="172" height="124" rx="14" class="doc"/>
+  <g class="lines">
+    <rect x="32" y="38" width="120" height="8" rx="4"/><rect x="32" y="56" width="136" height="8" rx="4"/>
+    <rect x="32" y="74" width="96" height="8" rx="4"/><rect x="32" y="92" width="128" height="8" rx="4"/>
+    <rect x="32" y="110" width="80" height="8" rx="4"/>
+  </g>
+  <path class="found" d="M142 104 l4 9 10 1 -8 6 3 10 -9 -6 -9 6 3 -10 -8 -6 10 -1z"/>
+  <g class="glass">
+    <circle cx="0" cy="0" r="26" class="lens"/>
+    <circle cx="0" cy="0" r="26" class="rim"/>
+    <path d="M-8 -12 a14 14 0 0 1 14 -4" class="shine"/>
+    <line x1="19" y1="19" x2="40" y2="40" class="handle"/>
+  </g>
+{%- elif m == 'sparkle' %}
+  <g class="wa-twinkle t1"><path class="ol f-sun" d="M100 22 l12 34 34 12 -34 12 -12 34 -12 -34 -34 -12 34 -12z"/></g>
+  <g class="wa-twinkle t2"><path class="ol f-pink" d="M156 96 l6 16 16 6 -16 6 -6 16 -6 -16 -16 -6 16 -6z"/></g>
+  <g class="wa-twinkle t3"><path class="ol f-sky" d="M44 100 l5 13 13 5 -13 5 -5 13 -5 -13 -13 -5 13 -5z"/></g>
+  <circle class="wa-dot d1 f-mint" cx="160" cy="40" r="5"/><circle class="wa-dot d2 f-coral" cx="38" cy="44" r="4"/>
+{%- elif m == 'rocket' %}
+  <g class="wa-stars"><circle cx="30" cy="30" r="3"/><circle cx="170" cy="22" r="2.5"/><circle cx="160" cy="120" r="3"/><circle cx="24" cy="110" r="2"/></g>
+  <g class="wa-rocket">
+    <g class="wa-flame"><path class="f-orange ol" d="M88 118 q12 36 12 36 q0 0 12 -36z"/><path class="f-sun" d="M94 118 q6 20 6 20 q0 0 6 -20z"/></g>
+    <path class="ol f-coral" d="M80 98 l-18 22 22 -4z M120 98 l18 22 -22 -4z"/>
+    <path class="ol f-white" d="M100 14 c22 18 26 52 20 104 h-40 c-6 -52 -2 -86 20 -104z"/>
+    <circle class="ol f-sky" cx="100" cy="58" r="12"/>
+    <path class="f-coral" d="M86 30 q14 -12 28 0 q-14 -8 -28 0z"/>
+  </g>
+{%- elif m == 'lightbulb' %}
+  <g class="wa-rays"><path d="M100 8 v14 M40 34 l10 10 M160 34 l-10 10 M24 86 h14 M162 86 h14"/></g>
+  <path class="ol f-sun wa-bulb" d="M100 30 a42 42 0 0 1 24 76 v14 h-48 v-14 a42 42 0 0 1 24 -76z"/>
+  <path class="wa-fil" d="M88 104 v-18 l6 -8 6 8 6 -8 6 8 v18"/>
+  <rect class="ol f-gray" x="78" y="120" width="44" height="10" rx="3"/><rect class="ol f-gray" x="82" y="130" width="36" height="10" rx="3"/>
+  <path class="wa-shine" d="M80 58 a24 24 0 0 1 14 -12"/>
+{%- elif m == 'sprout' %}
+  <path class="ol f-orange" d="M56 112 h88 l-10 38 h-68z"/><rect class="ol f-coral" x="50" y="104" width="100" height="14" rx="4"/>
+  <g class="wa-grow">
+    <path class="wa-stem" d="M100 104 v-50"/>
+    <path class="ol f-lime wa-leaf l" d="M100 76 c-30 0 -40 -18 -40 -30 c22 0 40 10 40 30z"/>
+    <path class="ol f-mint wa-leaf r" d="M100 62 c26 -2 38 -20 38 -34 c-24 2 -38 14 -38 34z"/>
+  </g>
+  <circle class="wa-drop f-sky" cx="146" cy="20" r="5"/>
+{%- elif m == 'scales' %}
+  <path class="ol f-gray" d="M70 146 h60 l-8 -12 h-44z"/><path class="wa-post" d="M100 134 v-104"/>
+  <circle class="ol f-sun" cx="100" cy="28" r="8"/>
+  <g class="wa-beam">
+    <path class="wa-bar" d="M38 40 h124"/>
+    <g class="wa-pan pl"><path class="wa-string" d="M38 40 l-16 46 M38 40 l16 46"/><path class="ol f-sky" d="M14 86 h48 a24 14 0 0 1 -48 0z"/></g>
+    <g class="wa-pan pr"><path class="wa-string" d="M162 40 l-16 46 M162 40 l16 46"/><path class="ol f-pink" d="M138 86 h48 a24 14 0 0 1 -48 0z"/></g>
+  </g>
+{%- elif m == 'mountain' %}
+  <circle class="f-sun wa-sunrise" cx="150" cy="44" r="18"/>
+  <path class="ol f-grape" d="M8 146 l60 -96 40 60 22 -30 62 66z"/>
+  <path class="f-white" d="M68 50 l14 22 -8 -4 -6 8 -6 -8 -8 4z"/>
+  <g class="wa-climb"><path class="wa-flagpole" d="M68 50 v-26"/><path class="ol f-coral wa-flag" d="M68 24 h22 l-6 7 6 7 h-22z"/></g>
+  <path class="wa-path" d="M30 146 q30 -20 20 -40 q-6 -14 18 -56"/>
+{%- elif m == 'storm' %}
+  <g class="wa-cloud"><path class="ol f-gray" d="M44 84 a22 22 0 0 1 10 -42 a30 30 0 0 1 56 -8 a24 24 0 0 1 42 16 a18 18 0 0 1 4 34z"/></g>
+  <path class="ol f-sun wa-bolt" d="M104 84 l-18 32 h16 l-10 30 30 -40 h-16 l12 -22z"/>
+  <g class="wa-rain"><path d="M58 96 l-6 14 M76 100 l-6 14 M136 96 l-6 14 M152 100 l-6 14"/></g>
+{%- elif m == 'heart' %}
+  <path class="ol f-coral wa-heart" d="M100 140 c-50 -32 -70 -58 -70 -82 a32 32 0 0 1 70 -16 a32 32 0 0 1 70 16 c0 24 -20 50 -70 82z"/>
+  <path class="wa-shine" d="M54 56 a16 16 0 0 1 16 -16"/>
+  <g class="wa-float"><path class="f-pink ol h1" d="M34 30 c-8 -5 -11 -9 -11 -13 a5 5 0 0 1 11 -2 a5 5 0 0 1 11 2 c0 4 -3 8 -11 13z"/>
+    <path class="f-pink ol h2" d="M168 122 c-8 -5 -11 -9 -11 -13 a5 5 0 0 1 11 -2 a5 5 0 0 1 11 2 c0 4 -3 8 -11 13z"/></g>
+{%- elif m == 'clock' %}
+  <circle class="ol f-white" cx="100" cy="84" r="58"/><circle class="f-sun" cx="100" cy="84" r="50" opacity=".25"/>
+  <g class="wa-ticks"><path d="M100 32 v10 M100 126 v10 M48 84 h10 M142 84 h10"/></g>
+  <path class="wa-hand hh" d="M100 84 v-28"/><path class="wa-hand mh" d="M100 84 v-42"/>
+  <circle class="f-ink" cx="100" cy="84" r="6"/>
+  <path class="ol f-coral" d="M58 26 l-14 -10 -10 14z M142 26 l14 -10 10 14z"/>
+{%- elif m == 'puzzle' %}
+  <path class="ol f-sky" d="M24 40 h40 a12 12 0 1 1 24 0 h20 v36 a12 12 0 1 0 0 24 v36 h-84z"/>
+  <g class="wa-piece"><path class="ol f-sun" d="M108 40 h68 v96 h-68 v-36 a12 12 0 1 1 0 -24z"/></g>
+  <circle class="wa-dot d1 f-pink" cx="160" cy="24" r="5"/><circle class="wa-dot d2 f-mint" cx="30" cy="148" r="4"/>
+{%- elif m == 'megaphone' %}
+  <path class="ol f-coral wa-horn" d="M40 72 l84 -40 v96 l-84 -40z"/>
+  <rect class="ol f-sun" x="22" y="68" width="22" height="24" rx="5"/><path class="ol f-gray" d="M54 92 l8 30 h14 l-6 -26z"/>
+  <g class="wa-waves"><path class="w1" d="M138 60 q14 20 0 40"/><path class="w2" d="M152 48 q22 32 0 64"/><path class="w3" d="M166 36 q30 44 0 88"/></g>
+{%- elif m == 'shield' %}
+  <path class="ol f-mint wa-shield" d="M100 14 l60 22 c0 56 -22 92 -60 112 c-38 -20 -60 -56 -60 -112z"/>
+  <path class="f-white" d="M100 30 l44 16 c0 42 -16 70 -44 86z" opacity=".35"/>
+  <path class="wa-check" d="M74 80 l18 18 34 -38"/>
+  <path class="wa-glint" d="M100 14 l60 22"/>
+{%- endif %}
+</svg>
+{%- endmacro %}

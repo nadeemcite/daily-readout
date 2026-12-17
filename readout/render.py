@@ -68,6 +68,7 @@ def build_context(ed: Edition) -> dict[str, Any]:
         "spot": [s.model_dump() for s in pz.spot_the_wrong_word],
         "tokens": ed.tech_word.tokens if ed.tech_word else [],
         "steps": [s.model_dump() for s in ed.tech_word.steps] if ed.tech_word else [],
+        "scene": ed.tech_word.animation if ed.tech_word else None,
         "mega": [q.model_dump() for q in ed.sunday.mega_quiz] if ed.sunday else [],
         "readAudio": read_audio(ed),
     }
