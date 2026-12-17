@@ -40,6 +40,29 @@ def main(argv: list[str] | None = None) -> int:
     an.add_argument("--no-render", action="store_true")
     u = sub.add_parser("usage", help="LLM tokens + cost for a date")
     u.add_argument("--date")
+    # ---- P5 automation
+    dl = sub.add_parser("daily", help="P5: the 21:00 job (gate, generate, render, commits 1+2, push, Todoist)")
+    dl.add_argument("--dry-run", action="store_true", help="show what would happen; write/commit/push/create nothing")
+    dl.add_argument("--date", help="run for this edition date (skips the 21:00 gate, not the arm switch)")
+    dl.add_argument("--now", help="pretend it is this UTC time (ISO), for checking the gate")
+    dl.add_argument("--no-push", action="store_true")
+    dl.add_argument("--no-todoist", action="store_true")
+    am = sub.add_parser("automation", help="P5: status | arm | disarm (the timer no-ops while disarmed)")
+    am.add_argument("action", choices=["status", "arm", "disarm"])
+    al = sub.add_parser("alerts", help="P5: list unacknowledged alerts for Bob (or --all); acknowledge them")
+    al.add_argument("--all", action="store_true")
+    al.add_argument("--ack", nargs="+", metavar="ID")
+    al.add_argument("--ack-all", action="store_true")
+    al.add_argument("--json", action="store_true")
+    td = sub.add_parser("todoist", help="P5: create the edition's Reading Task (idempotent); --dry-run shows the payload")
+    td.add_argument("--date")
+    td.add_argument("--dry-run", action="store_true")
+    sc = sub.add_parser("scores-sync", help="P5: commit 3 catch-up - commit pending score summaries (and push)")
+    sc.add_argument("--no-push", action="store_true")
+    sn = sub.add_parser("sunday", help="P5: turn a Sunday's edition into the Sunday special (+ cached cover), render")
+    sn.add_argument("--date")
+    sn.add_argument("--no-cover", action="store_true")
+    sn.add_argument("--no-render", action="store_true")
     a = p.parse_args(argv)
 
     if a.cmd == "migrate":
@@ -123,6 +146,8 @@ def main(argv: list[str] | None = None) -> int:
         day = _day(a.date)
         u = llm.usage(Store.open(), day)
         print(f"{day}: {u}")
+    elif a.cmd in ("daily", "automation", "alerts", "todoist", "scores-sync", "sunday"):
+        return _p5(a)
     elif a.cmd == "serve":
         import uvicorn
 
@@ -227,3 +252,90 @@ def _edition_token() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def _p5(a: argparse.Namespace) -> int:
+    import json
+    from datetime import datetime, timezone
+
+    from . import alerts
+
+    if a.cmd == "daily":
+        from . import daily
+
+        now = datetime.fromisoformat(a.now) if a.now else None
+        if now and now.tzinfo is None:
+            now = now.replace(tzinfo=timezone.utc)
+        rep = daily.run(now=now, day=_day(a.date) if a.date else None, dry_run=a.dry_run,
+                        push=not a.no_push, use_todoist=not a.no_todoist)
+        print(f"daily {rep.day or '-'}: {rep.action}{'' if rep.ok else ' (with failures, see readout alerts)'}")
+        for k, v in rep.steps.items():
+            print(f"  {k:16} {v}")
+        for n in rep.notes:
+            print(f"  note: {alerts.scrub(n)}")
+        return 0 if rep.ok else 1
+    if a.cmd == "automation":
+        from . import schedule
+
+        if a.action in ("arm", "disarm"):
+            alerts.set_armed(a.action == "arm")
+            alerts.update_status({"armed": a.action == "arm"})
+        st = alerts.read_status()
+        print(f"automation: {'ARMED' if alerts.armed() else 'disarmed'}")
+        print("  next real runs (UTC): " + ", ".join(f"{t:%Y-%m-%d %H:%M}" for t in
+                                                     schedule.next_runs(datetime.now(timezone.utc))))
+        if st.get("last_run"):
+            lr = st["last_run"]
+            print(f"  last run: {lr.get('date')} at {lr.get('at')} ok={lr.get('ok')}")
+        print(f"  unacknowledged alerts: {len(alerts.read_alerts())}")
+        return 0
+    if a.cmd == "alerts":
+        if a.ack or a.ack_all:
+            n = alerts.ack(a.ack, all_=a.ack_all)
+            alerts.update_status({})
+            print(f"acknowledged {n}")
+            return 0
+        rows = alerts.read_alerts(include_acked=a.all)
+        if a.json:
+            print(json.dumps(rows, ensure_ascii=False, indent=2))
+        elif not rows:
+            print("no unacknowledged alerts" if not a.all else "no alerts")
+        for r in [] if a.json else rows:
+            print(f"{r['id']}  {r['level']:8} {r['source']:9} {r.get('date') or '-':10} "
+                  f"{'(acked) ' if r.get('ack') else ''}{r['message']}")
+        return 0
+    if a.cmd == "todoist":
+        from . import todoist
+
+        day = _day(a.date)
+        try:
+            out = todoist.ensure_task(day, dry_run=a.dry_run)
+        except todoist.TodoistError as e:
+            print(f"todoist {day}: FAILED - {e}")
+            return 1
+        print(f"todoist {day}: " + json.dumps(out, ensure_ascii=False))
+        return 0
+    if a.cmd == "scores-sync":
+        from . import daily, gitflow
+        from .scoring import SUMMARY_DIR
+
+        g = gitflow.Git.from_config()
+        done = daily.catch_up_scores(g, SUMMARY_DIR)
+        print(f"scores-sync: committed {', '.join(done) or 'nothing'}")
+        if done and not a.no_push:
+            print(f"  {g.push()}")
+        return 0
+    if a.cmd == "sunday":
+        from .render import render_all
+        from .sunday import make_special
+
+        day = _day(a.date)
+        ed, notes = make_special(day, cover=not a.no_cover)
+        print(f"sunday {day}: {len(ed.sunday.mega_quiz) if ed.sunday else 0} mega-quiz questions, "
+              f"{len(ed.sunday.report) if ed.sunday else 0} report rows, cover {ed.sunday.cover_image or '-'}")
+        for n in notes:
+            print(f"  note: {n}")
+        if not a.no_render:
+            render_all()
+        return 0
+    return 2

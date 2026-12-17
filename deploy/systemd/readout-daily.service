@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Readout: 21:00 local edition job (gate + generate + render + commits + Todoist)
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/readout
+ExecStart=%h/projects/readout/.venv/bin/python -m readout daily
+Environment=PYTHONUNBUFFERED=1
+TimeoutStartSec=50min
+Nice=5

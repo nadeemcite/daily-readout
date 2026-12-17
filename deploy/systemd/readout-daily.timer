@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily Readout timer: 14:00 UTC (21:00 ICT) and 15:30 UTC (21:00 IST); the job runs only at 21:00 local
+
+[Timer]
+OnCalendar=*-*-* 14:00:00 UTC
+OnCalendar=*-*-* 15:30:00 UTC
+AccuracySec=30s
+Persistent=false
+Unit=readout-daily.service
+
+[Install]
+WantedBy=timers.target
