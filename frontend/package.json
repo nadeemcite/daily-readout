@@ -1,0 +1,12 @@
+{
+  "name": "readout-frontend",
+  "private": true,
+  "description": "Build-only: bundles the three.js Tech Word scenes into static/js/tech3d.js (self-hosted, tree-shaken).",
+  "scripts": {
+    "build": "esbuild tech3d/main.js --bundle --format=esm --minify --target=es2020 --legal-comments=eof --outfile=../static/js/tech3d.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "three": "0.187.0"
+  }
+}
