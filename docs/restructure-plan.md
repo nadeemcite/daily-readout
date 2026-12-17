@@ -42,3 +42,14 @@ its tests and checks must pass before the next phase starts.
   edition payload drops the owner's masthead numbers and Sunday report; `/api/state` returns the
   signed-in user's own `streak` and `week`. Tests now default to a private SQLite DB (never the real one).
   Migration verified on a pg_dump copy of the real DB (Postgres 18): counts unchanged, 0 rows without an owner.
+
+### P3 (Next.js frontend) — done
+- `frontend/`: Next 16 App Router. Pages `/` (archive), `/e/[date]` (edition), `/profile`. `/login` and `/auth/*` stay on
+  the backend (hardened OAuth flow); its text now says any Google account works when open sign-up is on.
+- Edition is a client tree under `EditionProvider` (`components/edition/context.tsx`): progress from `/api/state`,
+  localStorage only for sample editions, retries + "Not saved" note, load-failure banner.
+- Voice (`lib/voice.ts`): Phonon pre-built clips from `/media`, otherwise `/api/speak`. Never browser TTS.
+- SVG art is generated from the Jinja partials: `backend/scripts/export_art.py` -> `art.generated.ts` (single source).
+- three.js scenes: `frontend/src/tech3d/*`, dynamically imported when the Tech card nears the screen.
+- `/api/editions` now also returns `word`, `term`, `sunday` for the archive cards.
+- Gate: `npm run build` OK; Playwright (phone + desktop, owner + new guest, copy DB) all checks pass; 233 backend tests.

@@ -197,8 +197,8 @@ def test_bundle_is_self_contained_and_licensed():
         assert name in js
     urls = set(re.findall(r"https?://[\w./-]+", js))
     assert urls <= {"http://www.w3.org/1999/xhtml"}, urls  # namespace string only, nothing is fetched
-    src = json.loads((ROOT / "tech3d-build" / "package.json").read_text())
-    assert src["devDependencies"]["three"] and "esbuild" in src["scripts"]["build"]
+    src = json.loads((ROOT.parent / "frontend" / "package.json").read_text())  # sources live in the Next app now
+    assert src["dependencies"]["three"] and "esbuild" in src["scripts"]["bundle-legacy-3d"]
 
 
 def test_frontend_lazy_loads_and_respects_reduced_motion():
@@ -208,5 +208,5 @@ def test_frontend_lazy_loads_and_respects_reduced_motion():
     css = (STATIC / "css" / "edition.css").read_text(encoding="utf-8")
     assert re.search(r"prefers-reduced-motion: reduce\)\s*\{\s*\*, \*::before, \*::after \{ animation: none", css)
     assert ".strip.anim .panel" in css  # reveal only when JS opted in (skipped under reduced motion)
-    main = (ROOT / "tech3d-build" / "tech3d" / "main.js").read_text(encoding="utf-8")
+    main = (ROOT.parent / "frontend" / "src" / "tech3d" / "main.js").read_text(encoding="utf-8")
     assert "reduced" in main and "IntersectionObserver" in main and "document.hidden" in main

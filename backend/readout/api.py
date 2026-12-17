@@ -1,6 +1,6 @@
 """JSON API for the Next.js frontend (Phase 1 of the restructure).
 
-  GET /api/editions              newest first: date, kind, edition number, headline
+  GET /api/editions              newest first: date, kind, edition number, headline, word, tech term
   GET /api/editions/{date}       everything a page needs to render one edition (no hidden answers)
   GET /media/{date}/{file}       Phonon audio (story track, word clips) and the Sunday cover
 
@@ -105,6 +105,13 @@ def edition_payload(ed: Edition, stored: bool) -> dict[str, Any]:
     }
 
 
+def _card(c: dict[str, Any], stored: bool) -> dict[str, Any]:
+    """What an archive card shows."""
+    return {"date": str(c["date"])[:10], "kind": c.get("kind", "regular"), "no": c["masthead"]["edition_no"],
+            "headline": c["masthead"]["headline"], "word": (c.get("word_wall") or {}).get("word", ""),
+            "term": (c.get("tech_word") or {}).get("term", ""), "sunday": bool(c.get("sunday")), "stored": stored}
+
+
 @router.get("/api/editions")
 def list_editions() -> dict[str, Any]:
     from .render import CONTENT_DIR, load_edition
@@ -116,16 +123,14 @@ def list_editions() -> dict[str, Any]:
             ed = load_edition(f)
         except Exception:  # noqa: BLE001 - a broken sample must not hide the rest
             continue
-        out[ed.date.isoformat()] = {"date": ed.date.isoformat(), "kind": ed.kind, "no": ed.masthead.edition_no,
-                                    "headline": ed.masthead.headline, "stored": False}
+        out[ed.date.isoformat()] = _card(ed.model_dump(mode="json"), False)
     try:
         st = _store()
         try:
             for r in st.all("SELECT edition_date, content FROM editions ORDER BY edition_date"):
                 c = as_json(r["content"])
                 day = str(r["edition_date"])[:10]
-                out[day] = {"date": day, "kind": c.get("kind", "regular"), "no": c["masthead"]["edition_no"],
-                            "headline": c["masthead"]["headline"], "stored": True}
+                out[day] = {**_card(c, True), "date": day}
         finally:
             st.close()
     except Exception:  # noqa: BLE001 - DB down: samples only

@@ -328,7 +328,7 @@ border-radius:14px;box-shadow:3px 3px 0 var(--ink)}}.btn:hover{{transform:transl
 .btn svg{{width:20px;height:20px;background:#fff;border-radius:50%;padding:2px}}
 .small{{font-size:.9rem}}.small a{{color:var(--ink)}}.err{{color:#b3261e}}.stamp{{font-size:2.4rem}}
 </style></head><body><main>
-<p class="mast">Roz ka Akhbaar</p><hr class="rule"><p class="date">The Daily Readout · delivered to one reader</p>
+<p class="mast">Roz ka Akhbaar</p><hr class="rule"><p class="date">The Daily Readout · {tagline}</p>
 {body}
 </main></body></html>"""
 
@@ -346,15 +346,25 @@ def login_page(next_url: str = "/", error: str | None = None) -> str:
     body = (f'<div class="stamp">🗞️</div><h1>Good evening! Your paper is waiting.</h1>'
             f"<p>Sign in with your Google account to read today's edition and every one before it.</p>{err}"
             f'<a class="btn" href="{escape(href)}">{_G}<span>Sign in with Google</span></a>'
-            f'<p class="small">Only the reader this paper is delivered to can open it.</p>')
-    return _PAGE.format(title="sign in", body=body)
+            f'<p class="small">{escape(_who_can())}</p>')
+    return _PAGE.format(title="sign in", body=body, tagline=_tagline())
 
 
 def denied_page(email: str | None = None) -> str:
     who = f" (<b>{escape(email)}</b>)" if email else ""
     body = (f'<div class="stamp">🔒</div><h1>Access is restricted</h1>'
-            f"<p>This paper is delivered to one reader only. The Google account you used{who} "
-            f"is not on the delivery list, or its email is not verified.</p>"
-            f'<a class="btn" href="/auth/logout">{_G}<span>Try another account</span></a>'
+            f"<p>The Google account you used{who} can't open this paper: "
+            + ("its email address is not verified with Google.</p>" if open_signup() else "it is not on the delivery list, or its email is not verified.</p>")
+            + f'<a class="btn" href="/auth/logout">{_G}<span>Try another account</span></a>'
             f'<p class="small"><a href="/auth/logout">Sign out</a></p>')
-    return _PAGE.format(title="access restricted", body=body)
+    return _PAGE.format(title="access restricted", body=body, tagline=_tagline())
+
+
+def _tagline() -> str:
+    return "a fresh edition every day" if open_signup() else "delivered to one reader"
+
+
+def _who_can() -> str:
+    if open_signup():
+        return "Any Google account works. Your answers, scores and streak are kept in your own space."
+    return "Only the reader this paper is delivered to can open it."

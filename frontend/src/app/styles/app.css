@@ -1,0 +1,17 @@
+/* Additions for the Next.js app (user chip, profile). Everything else is edition.css, unchanged. */
+.mast-user { display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; font-weight: 700; }
+.mast-user img { border-radius: 50%; border: 2px solid var(--ink); }
+.mast-strip a { color: inherit; }
+.profile-head { display: flex; align-items: center; gap: 14px; margin: 8px 0 14px; }
+.profile-head h2 { margin: 0; }
+.profile-head .small, .profile .small { font-size: .88rem; color: var(--ink-soft); margin: 4px 0; }
+.avatar { width: 72px; height: 72px; border-radius: 50%; border: var(--bw) solid var(--ink); display: grid; place-items: center; font-size: 2.2rem; background: var(--white); }
+.profile-form { display: grid; gap: 6px; }
+.profile-form label { font-weight: 700; margin-top: 8px; }
+.profile-form input { font: inherit; padding: 10px 12px; border: var(--bw) solid var(--ink); border-radius: 12px; background: var(--white); }
+.profile-form input:disabled { opacity: .7; }
+.at-input { display: flex; align-items: center; gap: 6px; }
+.at-input input { flex: 1; }
+.profile-msg.err { color: var(--coral); font-weight: 700; }
+.usage { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.usage li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 2px dashed var(--ink-soft); padding-bottom: 6px; }

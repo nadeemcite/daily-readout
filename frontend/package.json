@@ -1,0 +1,25 @@
+{
+  "name": "readout-frontend",
+  "private": true,
+  "description": "Roz ka Akhbaar web app (Next.js). Talks to the FastAPI backend through /api, /auth and /media.",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit",
+    "bundle-legacy-3d": "esbuild src/tech3d/main.js --bundle --format=esm --minify --target=es2020 --legal-comments=eof --outfile=../backend/static/js/tech3d.js"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3"
+  }
+}
