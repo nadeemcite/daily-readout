@@ -4,8 +4,10 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=%h/projects/readout
-ExecStart=%h/projects/readout/.venv/bin/python -m readout daily
+# Runs on the host (not in Docker): it needs the Phonon model cache, the git checkout + pre-push hook and
+# the gcloud login. The served API container reads the same backend/data folder.
+WorkingDirectory=%h/projects/readout/backend
+ExecStart=%h/projects/readout/backend/.venv/bin/python -m readout daily
 Environment=PYTHONUNBUFFERED=1
 TimeoutStartSec=50min
 Nice=5

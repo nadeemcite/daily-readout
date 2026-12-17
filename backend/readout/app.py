@@ -12,6 +12,7 @@ Everything except /healthz, /assets/, /login and /auth/* needs a Google sign-in 
 from __future__ import annotations
 
 import json
+import os
 from datetime import date
 from urllib.parse import urlencode, urlsplit
 import threading
@@ -667,6 +668,12 @@ from .api import router as api_router  # noqa: E402 - JSON API for the Next.js f
 
 app.include_router(api_router)
 
-# Legacy: the pre-rendered static site (until the Next.js frontend takes over at cutover).
-SITE.mkdir(parents=True, exist_ok=True)
-app.mount("/", StaticFiles(directory=SITE, html=True), name="site")
+# Legacy: the pre-rendered static site. In Docker the Next.js app serves the pages instead and the image is
+# read-only, so the mount is skipped there (READOUT_LEGACY_SITE=0).
+if os.environ.get("READOUT_LEGACY_SITE", "1") != "0":
+    SITE.mkdir(parents=True, exist_ok=True)
+    app.mount("/", StaticFiles(directory=SITE, html=True), name="site")
+else:  # the sign-in page's CSS and fonts
+    from . import ROOT
+
+    app.mount("/assets", StaticFiles(directory=ROOT / "static"), name="assets")

@@ -53,3 +53,17 @@ its tests and checks must pass before the next phase starts.
 - three.js scenes: `frontend/src/tech3d/*`, dynamically imported when the Tech card nears the screen.
 - `/api/editions` now also returns `word`, `term`, `sunday` for the archive cards.
 - Gate: `npm run build` OK; Playwright (phone + desktop, owner + new guest, copy DB) all checks pass; 233 backend tests.
+
+### P4 (Docker) — done
+- `compose.yaml`: `gateway` (Caddy, 127.0.0.1:8410) -> `web` (Next standalone, :8440) and `api` (FastAPI, :8441).
+  Host networking with loopback binds only, so the containers reach the Phonon audio server on 127.0.0.1:8430 as
+  "local" (no token) and nothing listens publicly. Read-only root filesystems, no-new-privileges, uid 1001.
+- Secrets: `deploy/docker/secrets-env.sh` writes a mode-600 env file on tmpfs (`/run/user/1001/readout/`) from
+  backend/.env + GSM via gcloud. Same session-key sources as before, so existing sign-ins stay valid.
+- `READOUT_LEGACY_SITE=0` in Docker: no rendered `site/` mount; `/assets` (sign-in page CSS) served from `static/`.
+- Deviation from the plan: the nightly job stays on the host (`backend/.venv`, `readout-daily.service`), not
+  `docker compose run`: it needs the Phonon model cache, the git checkout with the pre-push hook and gcloud. The API
+  container mounts the same `backend/data`.
+- `deploy/systemd/readout-docker.service` (user unit, Conflicts=readout.service for one-command rollback).
+- Gate: full stack on test ports (8450-8452) with the copy DB passed the same Playwright run (0 fails); Phonon
+  on-demand 200, cross-origin POST 403, anonymous media -> login, `/e/<date>/` 308; nightly `--dry-run` OK.

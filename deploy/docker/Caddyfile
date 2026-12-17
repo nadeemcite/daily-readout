@@ -1,0 +1,28 @@
+# Gateway on 127.0.0.1:8410 (the Cloudflare Tunnel target). API, sign-in and media go to FastAPI;
+# everything else is the Next.js app. Both upstreams listen on loopback only.
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static 127.0.0.1/32 ::1/128
+	}
+}
+
+http://:{$GATEWAY_PORT:8410} {
+	bind 127.0.0.1
+	request_body {
+		max_size 30MB
+	}
+	@backend path /api/* /auth/* /media/* /assets/* /login /healthz /robots.txt
+	handle @backend {
+		reverse_proxy 127.0.0.1:{$BACKEND_PORT:8441}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:{$WEB_PORT:8440}
+	}
+	header -Server
+	log {
+		output stdout
+		format console
+	}
+}

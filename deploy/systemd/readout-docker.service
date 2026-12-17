@@ -1,0 +1,22 @@
+[Unit]
+Description=Daily Readout Docker stack (Caddy gateway on 127.0.0.1:8410 -> Next.js web + FastAPI api)
+After=network-online.target
+Wants=network-online.target
+# Rollback: systemctl --user disable --now readout-docker && systemctl --user enable --now readout (old app)
+Conflicts=readout.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=%h/projects/readout
+Environment=READOUT_DATA_DIR=%h/projects/readout/backend/data
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStartPre=%h/projects/readout/deploy/docker/secrets-env.sh
+ExecStart=/usr/bin/docker compose up -d --wait --wait-timeout 120
+ExecReload=%h/projects/readout/deploy/docker/secrets-env.sh
+ExecReload=/usr/bin/docker compose up -d --wait --wait-timeout 120
+ExecStop=/usr/bin/docker compose down
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,58 @@
+# Readout stack: Caddy gateway (127.0.0.1:8410, the Cloudflare Tunnel target) -> Next.js web + FastAPI api.
+# Host networking, loopback binds only: the containers reach the local Phonon audio server (:8430) and
+# nothing listens on a public interface. Secrets come from a tmpfs env file written by
+# deploy/docker/secrets-env.sh (never on disk, never in the image).
+name: readout
+
+x-common: &common
+  network_mode: host
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  api:
+    <<: *common
+    build: ./backend
+    image: readout-api:latest
+    env_file:
+      - path: ${READOUT_SECRETS_ENV:-/run/user/1001/readout/secrets.env}
+        required: true
+    environment:
+      PORT: ${BACKEND_PORT:-8441}
+      READOUT_AUDIO_SERVER_URL: http://127.0.0.1:8430
+      READOUT_LEGACY_SITE: "0"
+    volumes:
+      - ${READOUT_DATA_DIR:-./backend/data}:/app/data
+      - ${READOUT_DB_CA:-/home/ubuntu/.config/readout/do-ca.crt}:/home/ubuntu/.config/readout/do-ca.crt:ro
+    read_only: true
+    tmpfs: ["/tmp"]
+
+  web:
+    <<: *common
+    build: ./frontend
+    image: readout-web:latest
+    environment:
+      PORT: ${WEB_PORT:-8440}
+      HOSTNAME: 127.0.0.1
+      BACKEND_URL: http://127.0.0.1:${BACKEND_PORT:-8441}
+    read_only: true
+    tmpfs: ["/tmp", "/app/.next/cache"]
+    depends_on:
+      api: {condition: service_healthy}
+
+  gateway:
+    <<: *common
+    image: caddy:2.10-alpine
+    environment:
+      GATEWAY_PORT: ${GATEWAY_PORT:-8410}
+      BACKEND_PORT: ${BACKEND_PORT:-8441}
+      WEB_PORT: ${WEB_PORT:-8440}
+    volumes:
+      - ./deploy/docker/Caddyfile:/etc/caddy/Caddyfile:ro
+    read_only: true
+    tmpfs: ["/data", "/config"]
+    depends_on:
+      web: {condition: service_healthy}

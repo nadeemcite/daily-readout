@@ -1,0 +1,10 @@
+.venv
+.env*
+data
+site
+tests
+**/__pycache__
+**/*.pyc
+.pytest_cache
+tech3d-build
+scripts
