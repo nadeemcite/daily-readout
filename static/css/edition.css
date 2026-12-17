@@ -189,6 +189,10 @@ textarea:focus, input[type=text]:focus { outline: none; box-shadow: 0 0 0 4px va
 .feedback { margin-top: 12px; padding: 12px 14px; border-radius: 14px; border: 2px dashed var(--ink); background: var(--white); }
 .feedback ul { margin: 6px 0 0; padding-left: 0; list-style: none; }
 .feedback li { margin: 2px 0; }
+.feedback p { margin: 6px 0 0; }
+.feedback .pts { float: right; font: 700 .9rem/1.4 var(--head); }
+.feedback .better { background: #f2fff6; border-radius: 10px; padding: 6px 10px; }
+.result .sr-note { display: block; font-size: .85rem; margin-top: 6px; color: var(--ink-soft); }
 
 /* ---------- Word Wall ---------- */
 .c-word { background: var(--sun-soft); }

@@ -66,8 +66,6 @@ def build_context(ed: Edition) -> dict[str, Any]:
         "words": [p.word for p in placed],
         "quiz": [q.model_dump() for q in pz.quiz],
         "spot": [s.model_dump() for s in pz.spot_the_wrong_word],
-        "interview": ed.interview.demo_grade.model_dump() if ed.interview and ed.interview.demo_grade else None,
-        "stumbles": ed.read_aloud.demo_stumbles if ed.read_aloud else [],
         "tokens": ed.tech_word.tokens if ed.tech_word else [],
         "steps": [s.model_dump() for s in ed.tech_word.steps] if ed.tech_word else [],
         "mega": [q.model_dump() for q in ed.sunday.mega_quiz] if ed.sunday else [],

@@ -1,15 +1,78 @@
-/* Roz ka Akhbaar — edition interactivity (progress is local; wishes go to POST /api/wish). */
-(() => {
+/* Roz ka Akhbaar — edition interactivity.
+   Answers are saved and scored on the server (/api/state, /api/response, /api/read, /api/submit);
+   sample editions that are not in the database fall back to this browser's localStorage. */
+(async () => {
   "use strict";
   const D = JSON.parse(document.getElementById("edition-data").textContent);
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const KEY = `readout:${D.date}`;
-  const state = Object.assign(
-    { done: {}, points: {}, found: [], quiz: {}, spot: {}, mega: {}, submitted: false },
+
+  /* ---------- server API ---------- */
+  async function api(path, body) {
+    const init = { method: body === undefined ? "GET" : "POST", credentials: "same-origin", headers: {} };
+    if (body instanceof Blob) { init.body = body; init.headers["Content-Type"] = (body.type || "audio/webm").split(";")[0]; }
+    else if (body !== undefined) { init.body = JSON.stringify(body); init.headers["Content-Type"] = "application/json"; }
+    const r = await fetch(path, init);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) {
+      const e = new Error(r.status === 401 ? "Locked: open today's link from Todoist again." : j.error || `HTTP ${r.status}`);
+      e.status = r.status; throw e;
+    }
+    return j;
+  }
+  let S = null;
+  try { S = await api(`/api/state?date=${D.date}`); } catch (e) { S = null; }
+  const SERVER = !!(S && S.stored);  // false: sample edition (or offline) -> this browser only
+  function fromServer(st) {
+    const out = { done: {}, points: {}, found: [], quiz: {}, spot: {}, mega: {}, submitted: st.submitted || false, res: st.responses };
+    const R = st.responses;
+    for (const [k, r] of Object.entries(R)) if (r.score != null && k !== "marks") out.points[k] = r.score;
+    if (R.word) out.done.word = true;
+    if (R.interview) { out.done.interview = true; out.ivAnswer = R.interview.answer.text; }
+    if (R.read) out.done.read = true;
+    if (R.ws) out.found = R.ws.answer.found.map((w) => ({ w, cells: null }));
+    const picks = (r, store, key) => {
+      if (!r) return;
+      out[`${key}Chosen`] = r.answer.answers;
+      for (const [qi, ok] of Object.entries(r.answer.right)) store[qi] = ok;
+    };
+    picks(R.quiz, out.quiz, "quiz"); picks(R.sunday, out.mega, "sunday");
+    if (R.sunday && Object.keys(out.mega).length === D.mega.length) out.done.sunday = true;
+    if (R.spot) for (const [qi, w] of Object.entries(R.spot.answer.picks)) out.spot[qi] = { ok: R.spot.answer.right[qi], w };
+    if (R.marks) for (const [k, v] of Object.entries(R.marks.answer)) if (v) { out.done[k] = true; out.points[k] = (st.max || {})[k] || 1; }
+    return out;
+  }
+  const state = SERVER ? fromServer(S) : Object.assign(
+    { done: {}, points: {}, found: [], quiz: {}, spot: {}, mega: {}, submitted: false, res: {} },
     JSON.parse(localStorage.getItem(KEY) || "{}")
   );
-  const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+  const save = () => { if (!SERVER) localStorage.setItem(KEY, JSON.stringify(state)); };
+  const saveNote = $("#save-note");
+  if (saveNote && !SERVER) saveNote.textContent = S ? "Sample edition: graded, but kept in this browser only (not counted for streaks)."
+    : "Offline: answers are kept in this browser for now.";
+  function sendAnswer(key, answer) {  // fire-and-forget save of a deterministic answer
+    if (!SERVER) return Promise.resolve(null);
+    return api("/api/response", { date: D.date, key, answer }).then((j) => {
+      if (key !== "marks" && j.score != null) setPoints(key, j.score);
+      return j;
+    }).catch((e) => { if (saveNote) { saveNote.textContent = `⚠️ Not saved: ${e.message}`; } return null; });
+  }
+
+  /* ---------- masthead: live streak + yesterday ---------- */
+  function setStreak(cur, best) {
+    if (cur == null) return;
+    $("#stat-streak").textContent = cur;
+    if (best != null) $("#stat-best").textContent = best;
+  }
+  if (S && S.streak) {
+    setStreak(S.streak.current, S.streak.best);
+    const y = S.streak.yesterday, ring = $("#stat-yesterday");
+    if (y && y.max && ring) {
+      ring.hidden = false; ring.style.setProperty("--pct", Math.round((100 * y.score) / y.max));
+      $("b", ring).textContent = Math.round(y.score); $("small", ring).textContent = `/${Math.round(y.max)}`;
+    } else if (ring && SERVER) ring.hidden = true;
+  }
   const words = (s) => (s.trim().match(/\S+/g) || []).length;
   const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -42,7 +105,7 @@
 
   $$("[data-mark]").forEach((b) => b.addEventListener("click", () => {
     const s = b.dataset.mark;
-    if (!state.done[s]) { markDone(s); setPoints(s, MAX[s]); }
+    if (!state.done[s]) { markDone(s); setPoints(s, MAX[s]); sendAnswer("marks", { [s]: true }); }
   }));
 
   /* ---------- nav highlight ---------- */
@@ -185,21 +248,28 @@
   /* ---------- Word Wall sentence ---------- */
   const sent = $("#sentence");
   sent.addEventListener("input", () => { $("#sentence-count").textContent = `${words(sent.value)} words`; });
-  $("#sentence-form").addEventListener("submit", (ev) => {
-    ev.preventDefault();
-    const txt = sent.value.trim();
-    const n = words(txt);
-    const uses = new RegExp(`\\b${D.word}\\b`, "i").test(txt);
-    const checks = [
-      [uses, uses ? `Uses “${D.word}” ✔` : `Try to include the word “${D.word}”.`],
-      [n >= 8, n >= 8 ? "Nice and full sentence ✔" : "Make it a bit longer — aim for 8+ words."],
-      [/^[A-Z]/.test(txt) && /[.!?]$/.test(txt), /^[A-Z]/.test(txt) && /[.!?]$/.test(txt) ? "Capital letter and full stop ✔" : "Start with a capital and end with . ! or ?"],
-    ];
-    const pts = checks.filter((c) => c[0]).length * (MAX.word / 3);
-    const fb = $("#sentence-feedback");
+  const RESULT = { correct: "🌟 Shabaash!", close: "👍 Almost there!", missed: "💡 Let's try again" };
+  function showSentence(r) {
+    const fb = $("#sentence-feedback"), f = r.feedback || {};
     fb.hidden = false;
-    fb.innerHTML = `<b>${pts >= MAX.word ? "🌟 Shabaash!" : "👍 Good start!"}</b><ul>${checks.map((c) => `<li>${c[0] ? "✅" : "💡"} ${esc(c[1])}</li>`).join("")}</ul><p class="sample-note">Quick checks only — real model feedback arrives in P3.</p>`;
-    if (uses) { markDone("word"); setPoints("word", pts); }
+    fb.innerHTML = `<b>${RESULT[r.result] || "👍"}</b> <span class="pts">${r.score}/${r.max}</span><p>${esc(f.feedback || "")}</p>` +
+      (f.better ? `<p class="better">✍️ <i>Better:</i> ${esc(f.better)}</p>` : "") +
+      (r.graded_by === "rules" ? `<p class="sample-note">Quick rules check (the grader was busy).</p>` : "");
+  }
+  if (state.res && state.res.word) { sent.value = state.res.word.answer.text; showSentence(state.res.word); sent.dispatchEvent(new Event("input")); }
+  $("#sentence-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const txt = sent.value.trim(), fb = $("#sentence-feedback"), btn = $("#sentence-form button");
+    if (words(txt) < 3) { fb.hidden = false; fb.innerHTML = "<b>✏️ Write a full sentence first.</b>"; return; }
+    if (!new RegExp(`\\b${D.word.slice(0, Math.max(4, D.word.length - 3))}`, "i").test(txt)) {
+      fb.hidden = false; fb.innerHTML = `<b>💡 Use the word “${esc(D.word)}” in your sentence.</b>`; return;
+    }
+    btn.disabled = true; fb.hidden = false; fb.innerHTML = "<b>⏳ Checking your sentence…</b>";
+    try {
+      const r = await api("/api/response", { date: D.date, key: "word", answer: { text: txt } });
+      state.res.word = r; showSentence(r); markDone("word"); setPoints("word", r.score);
+    } catch (e) { fb.innerHTML = `<b>😕 ${esc(e.message)}</b>`; }
+    finally { btn.disabled = false; }
   });
 
   /* ---------- Tech Word: KV cache animation ---------- */
@@ -309,24 +379,34 @@
   /* ---------- Interview Arena ---------- */
   const ivA = $("#iv-answer");
   if (ivA) ivA.addEventListener("input", () => { $("#iv-count").textContent = `${words(ivA.value)} words`; });
-  function showInterview() {
-    const g = D.interview;
+  function showInterview(r) {
     $("#iv-model").dataset.locked = "false";
     ivA.readOnly = true;
     $("#iv-form button").disabled = true;
-    if (!g) { $("#iv-saved").hidden = false; return; }  // no grader until P3: just unlock the model answer
+    if (r.model_answer) $("#iv-model-list").innerHTML = r.model_answer.map((p) => `<li>${esc(p)}</li>`).join("");
+    const g = r.feedback || {};
     $("#iv-result").hidden = false;
-    $("#iv-stars").innerHTML = Array.from({ length: 5 }, (_, i) => `<span class="${i < g.score ? "" : "off"}">⭐</span>`).join("") + ` <b>${g.score}/5</b>`;
-    $("#iv-missed").innerHTML = g.missed.map((m) => `<li>${esc(m)}</li>`).join("");
-    $("#iv-nice").textContent = `✨ ${g.nice}`;
+    $("#iv-stars").innerHTML = Array.from({ length: 5 }, (_, i) => `<span class="${i < g.stars ? "" : "off"}">⭐</span>`).join("") + ` <b>${g.stars}/5</b>`;
+    $("#iv-missed").innerHTML = (g.missed || []).map((m) => `<li>${esc(m)}</li>`).join("");
+    $("#iv-missed-box").hidden = !(g.missed || []).length;
+    $("#iv-nice").textContent = g.nice ? `✨ ${g.nice}` : "";
+    const note = $("#iv-saved");
+    note.hidden = r.graded_by !== "rules";
+    note.textContent = "Rough score: the grader was busy. Compare with the model answer below.";
+    if (g.stars < 3) { note.hidden = false; note.textContent = "This topic comes back in a few days for another try. 💪"; }
   }
-  if (ivA) $("#iv-form").addEventListener("submit", (ev) => {
+  if (ivA) $("#iv-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     if (words(ivA.value) < 15) { ivA.focus(); ivA.placeholder = "Write at least 15 words first — then the model answer unlocks!"; ivA.value && alert("Write at least 15 words first 🙂"); return; }
-    state.ivAnswer = ivA.value; markDone("interview"); setPoints("interview", D.interview ? (D.interview.score / 5) * MAX.interview : MAX.interview);
-    showInterview();
+    const btn = $("#iv-form button"), note = $("#iv-saved");
+    btn.disabled = true; note.hidden = false; note.textContent = "⏳ Grading your answer…";
+    try {
+      const r = await api("/api/response", { date: D.date, key: "interview", answer: { text: ivA.value } });
+      state.ivAnswer = ivA.value; state.res.interview = r;
+      markDone("interview"); setPoints("interview", r.score); showInterview(r);
+    } catch (e) { note.textContent = `😕 ${e.message}`; btn.disabled = false; }
   });
-  if (ivA && state.done.interview) { ivA.value = state.ivAnswer || ""; showInterview(); }
+  if (ivA && state.res && state.res.interview) { ivA.value = state.ivAnswer || ""; showInterview(state.res.interview); }
 
   /* ---------- Read-Aloud recorder ---------- */
   (() => {
@@ -334,8 +414,24 @@
     if (!btn) return;
     let rec = null, chunks = [], t0 = 0, tick = null;
     const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-    function stumbles() {
-      $$("#story .w").forEach((w) => w.classList.toggle("stumble", D.stumbles.includes(w.dataset.w)));
+    function showRead(r) {
+      const idx = new Set((r.feedback || {}).stumble_idx || []);
+      $$("#story .w").forEach((w, i) => w.classList.toggle("stumble", idx.has(i)));
+    }
+    function readMsg(r) {
+      const f = r.feedback || {}, n = (f.stumbles || []).length;
+      const cov = Math.round(100 * (f.coverage || 0));
+      return `${cov >= 80 ? "🎉 Nice reading!" : "👍 Good try!"} You read ${cov}% of the story` +
+        (n ? `; ${n} word${n === 1 ? "" : "s"} to practise ${n === 1 ? "is" : "are"} highlighted below.` : " with no stumbles! 🌟") +
+        ` <b>${r.score}/${r.max}</b>`;
+    }
+    async function upload(blob, secs) {
+      msg.hidden = false; msg.textContent = "⏳ Listening to your reading…";
+      try {
+        const r = await api(`/api/read?date=${D.date}&seconds=${secs.toFixed(1)}`, blob);
+        state.res.read = r; showRead(r); msg.innerHTML = readMsg(r);
+        markDone("read"); setPoints("read", r.score);
+      } catch (e) { msg.textContent = `😕 ${e.message} Your recording is still here to replay.`; }
     }
     btn.addEventListener("click", async () => {
       if (rec && rec.state === "recording") { rec.stop(); return; }
@@ -355,10 +451,8 @@
           audio.src = URL.createObjectURL(blob); audio.hidden = false;
           const secs = (Date.now() - t0) / 1000;
           msg.hidden = false;
-          msg.innerHTML = secs > 20
-            ? `🎉 Nice reading! (${fmt(secs)}) Words to practise are highlighted below. <i>Sample stumbles — server speech-to-text comes in P3.</i>`
-            : "That was quick! Try reading the whole story — at least 20 seconds.";
-          if (secs > 20) { stumbles(); markDone("read"); setPoints("read", MAX.read); }
+          if (secs > 20) upload(blob, secs);
+          else msg.textContent = "That was quick! Try reading the whole story — at least 20 seconds.";
         };
         rec.start(); t0 = Date.now();
         btn.setAttribute("aria-pressed", "true"); $(".rec-label", btn).textContent = "Stop";
@@ -367,7 +461,7 @@
         msg.hidden = false; msg.textContent = "Microphone permission was blocked. Allow it in the browser to record.";
       }
     });
-    if (state.done.read) stumbles();
+    if (state.res && state.res.read) { showRead(state.res.read); msg.hidden = false; msg.innerHTML = readMsg(state.res.read); }
   })();
 
   /* ---------- Word search ---------- */
@@ -400,10 +494,21 @@
       markFound(w, cells, D.words.indexOf(w), true);
       $("#ws-count").textContent = `${state.found.length}/${D.words.length}`;
       setPoints("ws", (state.found.length / D.words.length) * MAX.ws);
+      sendAnswer("ws", { found: [w] });
       puzzleDone();
       return true;
     }
-    state.found.forEach((f) => markFound(f.w, f.cells, D.words.indexOf(f.w), false));
+    function locate(word) {  // cells of a placed word, for answers restored from the server
+      const at = (r, c) => (r >= 0 && c >= 0 && r < n && c < n ? cell(r, c).textContent : "");
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++)
+        for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]]) {
+          let ok = true;
+          for (let i = 0; i < word.length && ok; i++) ok = at(r + i * dr, c + i * dc) === word[i];
+          if (ok) return Array.from({ length: word.length }, (_, i) => ({ r: r + i * dr, c: c + i * dc }));
+        }
+      return [];
+    }
+    state.found.forEach((f) => { if (!f.cells) f.cells = locate(f.w); markFound(f.w, f.cells, D.words.indexOf(f.w), false); });
     $("#ws-count").textContent = `${state.found.length}/${D.words.length}`;
 
     function target(ev) {
@@ -459,6 +564,7 @@
       store[qi] = ok; state[`${pointsKey}Chosen`] = Object.assign(state[`${pointsKey}Chosen`] || {}, { [qi]: chosen });
       show(qi, ok, chosen);
       setPoints(pointsKey, right());
+      sendAnswer(pointsKey, { answers: { [qi]: chosen } });
       if (answered() === qs.length) onAll();
     }
     $$(".opt", root).forEach((b) => b.addEventListener("click", () => record(+b.dataset.q, +b.dataset.o === qs[+b.dataset.q].answer, +b.dataset.o)));
@@ -489,6 +595,7 @@
     const ok = b.dataset.w === D.spot[si].wrong.toLowerCase();
     state.spot[si] = { ok, w: b.dataset.w }; showSpot(si, ok, b.dataset.w);
     setPoints("spot", Object.values(state.spot).filter((x) => x.ok).length * (MAX.spot / D.spot.length));
+    sendAnswer("spot", { picks: { [si]: b.dataset.w } });
     puzzleDone();
   }));
   Object.entries(state.spot).forEach(([si, v]) => showSpot(+si, v.ok, v.w));
@@ -499,24 +606,36 @@
   }
 
   /* ---------- Submit ---------- */
-  function showResult() {
-    const t = total(), pct = Math.round((100 * t) / maxTotal);
-    const badges = [];
+  function localSummary() {
+    const t = total(), pct = Math.round((100 * t) / maxTotal), badges = [];
     if (state.found.length === D.words.length) badges.push("🔎 Word Detective");
-    if (state.quiz && Object.values(state.quiz).every(Boolean) && Object.keys(state.quiz).length === D.quiz.length) badges.push("🧠 Quiz Whiz");
-    if (state.done.read) badges.push("🎙️ Brave Reader");
-    if (state.done.interview) badges.push("🎤 Arena Fighter");
+    if (Object.keys(state.quiz).length === D.quiz.length && Object.values(state.quiz).every(Boolean)) badges.push("🧠 Quiz Whiz");
     if (pct >= 80) badges.push("🏆 Gold Star");
-    const r = $("#submit-result"); r.hidden = false;
-    r.innerHTML = `<span>${pct >= 80 ? "Zabardast! 🎉" : pct >= 50 ? "Well done! 👏" : "Every bit counts! 🌱"}</span><span class="big">${t} / ${maxTotal}</span><span>Streak would become 🔥 ${(+document.querySelector(".stat-flame b")?.textContent || 0) + 1}</span><div class="badges">${badges.map((b) => `<span class="badge">${b}</span>`).join("")}</div>`;
-    $("#submit-btn").textContent = "✅ Submitted — see you tomorrow!";
+    return { score: t, max: maxTotal, pct, badges, streak: null, stored: false };
   }
-  $("#submit-btn").addEventListener("click", () => {
+  function showResult(sm) {
+    const r = $("#submit-result"); r.hidden = false;
+    const streak = sm.stored ? `🔥 ${sm.streak}-day streak${sm.best_streak > sm.streak ? ` (best ${sm.best_streak})` : ""}` : "Sample edition: not counted for streaks";
+    const words = sm.words ? `<span class="sr-note">📚 Words for review: ${sm.words.correct} ✅ ${sm.words.close} 🤏 ${sm.words.missed} 🔁</span>` : "";
+    r.innerHTML = `<span>${sm.pct >= 80 ? "Zabardast! 🎉" : sm.pct >= 50 ? "Well done! 👏" : "Every bit counts! 🌱"}</span><span class="big">${sm.score} / ${sm.max}</span><span>${streak}</span>${words}<div class="badges">${(sm.badges || []).map((b) => `<span class="badge">${esc(b)}</span>`).join("")}</div>`;
+    $("#submit-btn").textContent = "✅ Submitted — see you tomorrow!";
+    if (sm.stored) { setStreak(sm.streak, sm.best_streak); $("#score-now").textContent = sm.score; }
+  }
+  $("#submit-btn").addEventListener("click", async () => {
     const missing = $$("[data-check]").filter((li) => !li.classList.contains("ok")).map((li) => li.textContent.trim());
     if (missing.length && !state.submitted && !confirm(`Still to do: ${missing.join(", ")}.\n\nSubmit anyway?`)) return;
-    state.submitted = true; save(); showResult(); confetti();
+    const btn = $("#submit-btn");
+    let sm = null;
+    if (SERVER) {
+      btn.disabled = true; btn.textContent = "⏳ Scoring…";
+      try { sm = (await api("/api/submit", { date: D.date })).summary; }
+      catch (e) { btn.textContent = "📰 I'm done!"; if (saveNote) saveNote.textContent = `⚠️ Not submitted: ${e.message}`; return; }
+      finally { btn.disabled = false; }
+    } else sm = localSummary();
+    const first = !state.submitted;
+    state.submitted = sm; save(); showResult(sm); if (first) confetti();
   });
-  if (state.submitted) showResult();
+  if (state.submitted) showResult(typeof state.submitted === "object" ? state.submitted : localSummary());
 
   /* ---------- Confetti ---------- */
   function confetti() {
@@ -537,5 +656,6 @@
     })();
   }
 
+  puzzleDone();
   refresh();
 })();

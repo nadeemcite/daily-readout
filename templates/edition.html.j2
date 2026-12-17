@@ -36,16 +36,15 @@
     <div class="mast-stats">
       <div class="stat stat-flame" title="Current streak">
         <span class="flame" aria-hidden="true">🔥</span>
-        <b>{{ e.masthead.streak }}</b><small>day streak</small>
-        <em>best {{ e.masthead.best_streak }}</em>
+        <b id="stat-streak">{{ e.masthead.streak }}</b><small>day streak</small>
+        <em>best <span id="stat-best">{{ e.masthead.best_streak }}</span></em>
       </div>
-      {% if e.masthead.yesterday %}
-      {% set pct = (100 * e.masthead.yesterday.score / e.masthead.yesterday.max)|round|int %}
-      <div class="stat stat-score" title="Yesterday's score" style="--pct: {{ pct }}">
-        <div class="ring"><b>{{ e.masthead.yesterday.score|int }}</b><small>/{{ e.masthead.yesterday.max|int }}</small></div>
+      {% set y = e.masthead.yesterday %}
+      {% set pct = ((100 * y.score / y.max)|round|int) if y and y.max else 0 %}
+      <div class="stat stat-score" id="stat-yesterday" title="Yesterday's score" style="--pct: {{ pct }}"{% if not y %} hidden{% endif %}>
+        <div class="ring"><b>{{ y.score|int if y else 0 }}</b><small>/{{ y.max|int if y else 0 }}</small></div>
         <small>yesterday</small>
       </div>
-      {% endif %}
     </div>
   </div>
   <div class="mast-headline">
@@ -246,21 +245,17 @@
       <span class="counter" id="iv-count">0 words</span>
     </div>
   </form>
-  {% if iv.demo_grade %}
   <div class="iv-result" id="iv-result" hidden>
     <div class="grade">
       <div class="stars" id="iv-stars" aria-label="score"></div>
-      <p class="sample-note">Sample grading — the real grader arrives in P3.</p>
     </div>
-    <div class="missed"><b>You missed:</b><ul id="iv-missed"></ul></div>
+    <div class="missed" id="iv-missed-box"><b>You missed:</b><ul id="iv-missed"></ul></div>
     <p class="nice" id="iv-nice"></p>
   </div>
-  {% else %}
-  <p class="sample-note iv-saved" id="iv-saved" hidden>Answer kept in this browser. Real grading arrives in P3; compare with the model answer below.</p>
-  {% endif %}
+  <p class="sample-note iv-saved" id="iv-saved" hidden></p>
   <div class="model-answer" id="iv-model" data-locked="true">
     <h3>🏅 Model answer <span class="lock" aria-hidden="true">🔒</span></h3>
-    <ol>{% for p in iv.model_answer %}<li>{{ p }}</li>{% endfor %}</ol>
+    <ol id="iv-model-list">{% for p in iv.model_answer %}<li>Locked until you lock in your own answer. No peeking!</li>{% endfor %}</ol>
     <p class="locked-msg">Unlocks after you lock in your answer.</p>
   </div>
 </section>
@@ -392,7 +387,7 @@
   <div class="scoreboard"><span>Score so far</span><b id="score-now">0</b><small>/ <span id="score-max">20</span></small></div>
   <button type="button" class="btn btn-big" id="submit-btn">📰 I'm done!</button>
   <div class="result" id="submit-result" hidden></div>
-  <p class="sample-note">Preview build: saved in this browser only. Server save, streaks &amp; badges come in P3.</p>
+  <p class="sample-note" id="save-note">Your answers are saved as you go. Submit to count today's streak.</p>
 </section>
 
 <!-- ============ CURIOSITY INBOX ============ -->
