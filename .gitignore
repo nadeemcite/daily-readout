@@ -27,3 +27,4 @@ backend/content/editions/*
 .next/
 next-env.d.ts
 *.tsbuildinfo
+/data
