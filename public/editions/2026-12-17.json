@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-17",
+  "edition_no": 2,
+  "kind": "regular",
+  "sections": [
+    "word_wall",
+    "tech_word",
+    "interview",
+    "read_aloud",
+    "puzzle",
+    "comic",
+    "flashback"
+  ],
+  "model": "kimi-k3",
+  "word_source": "lafzi",
+  "tech_term": "Self-Attention",
+  "tech_animation": "attention",
+  "paper": "Word2Vec — Efficient Estimation of Word Representations in Vector Space",
+  "counts": {
+    "puzzle_words": 5,
+    "quiz": 3,
+    "spot": 2,
+    "comic_panels": 3,
+    "read_aloud_words": 160,
+    "mega_quiz": 0
+  },
+  "wish_answered": false
+}
