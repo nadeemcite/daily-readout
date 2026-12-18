@@ -1,6 +1,6 @@
 {
   "date": "2026-12-18",
-  "edition_no": 1,
+  "edition_no": 2,
   "kind": "regular",
   "sections": [
     "word_wall",
@@ -13,15 +13,15 @@
   ],
   "model": "deepseek-v4.1-flash",
   "word_source": "lafzi",
-  "tech_term": "Self-Attention",
-  "tech_animation": "attention",
-  "paper": "Word2Vec — Efficient Estimation of Word Representations in Vector Space",
+  "tech_term": "Embedding",
+  "tech_animation": "steps",
+  "paper": "Dropout — Improving Neural Networks by Preventing Co-adaptation of Feature Detectors",
   "counts": {
     "puzzle_words": 5,
     "quiz": 3,
     "spot": 2,
     "comic_panels": 3,
-    "read_aloud_words": 157,
+    "read_aloud_words": 182,
     "mega_quiz": 0
   },
   "wish_answered": false
