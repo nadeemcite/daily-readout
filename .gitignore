@@ -28,3 +28,6 @@ backend/content/editions/*
 next-env.d.ts
 *.tsbuildinfo
 /data
+
+# local editor/agent state
+.serena/
