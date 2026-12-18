@@ -96,11 +96,13 @@ def is_puzzle_word(w: str) -> bool:
 
 
 # ---------------------------------------------------------------- history helpers
-def _items(st: Store, section: str, before: date) -> list[dict[str, Any]]:
+def _items(st: Store, section: str, day: date) -> list[dict[str, Any]]:
+    """`section` items of every OTHER edition, oldest first. Later-dated editions count too: an edition
+    made ahead of time (or a test run for a future date) must not hand its word/topic out again."""
     rows = st.all(
         "SELECT e.edition_date, i.word_id, i.payload FROM items i JOIN editions e ON e.id = i.edition_id "
-        "WHERE i.section = ? AND e.edition_date < ? ORDER BY e.edition_date, i.position",
-        (section, before.isoformat()),
+        "WHERE i.section = ? AND e.edition_date <> ? ORDER BY e.edition_date, i.position",
+        (section, day.isoformat()),
     )
     for r in rows:
         r["edition_date"], r["payload"] = as_date(r["edition_date"]), as_json(r["payload"]) or {}

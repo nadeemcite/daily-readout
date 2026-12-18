@@ -102,6 +102,21 @@ def test_word_skipped_while_awaiting_grade(st):
     assert nxt.word != main.word
 
 
+def test_future_dated_edition_word_and_term_not_reused(st):
+    # an edition made ahead of time for the 18th must not give its word/term to the 17th as well
+    wordbank.import_bank(st, BANK, LOG)
+    d17, d18 = date(2026, 12, 17), date(2026, 12, 18)
+    w18, _ = picker.pick_words(st, d18)
+    t18 = picker.pick_topic(st, d18)
+    eid = _edition(st, d18, tech_word={"topic": t18.id, "term": t18.term})
+    st.run("INSERT INTO items (edition_id, section, kind, word_id, payload) VALUES (?, 'word_wall', 'word', ?, '{}')",
+           (eid, w18.id))
+    w17, _ = picker.pick_words(st, d17)
+    t17 = picker.pick_topic(st, d17)
+    assert w17.word != w18.word
+    assert (t17.id, t17.term) != (t18.id, t18.term)
+
+
 def _edition(st, day, **items):
     eid = st.insert("INSERT INTO editions (edition_date, edition_no, content) VALUES (?, ?, '{}')",
                     (day.isoformat(), int(st.val("SELECT COUNT(*) FROM editions")) + 1))
