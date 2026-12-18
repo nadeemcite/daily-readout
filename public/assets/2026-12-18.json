@@ -1,0 +1,405 @@
+{
+  "date": "2026-12-18",
+  "edition_no": 1,
+  "page": {
+    "clip-028c6aeb19c9.mp3": {
+      "sha256": "a83780941943b0c2",
+      "bytes": 11565
+    },
+    "clip-044415f10241.mp3": {
+      "sha256": "863ba286d670a7fb",
+      "bytes": 12141
+    },
+    "clip-053d6a2362cb.mp3": {
+      "sha256": "d54d10bb1a9713c3",
+      "bytes": 12909
+    },
+    "clip-068ca1ba9fcc.mp3": {
+      "sha256": "b0c71d997ec04900",
+      "bytes": 12909
+    },
+    "clip-06972ac271b6.mp3": {
+      "sha256": "6ee9896b6f6edc02",
+      "bytes": 10989
+    },
+    "clip-06bc83f9b37f.mp3": {
+      "sha256": "e46ae5519d1a482a",
+      "bytes": 10221
+    },
+    "clip-08a7c74e1458.mp3": {
+      "sha256": "76e75161ea3535b9",
+      "bytes": 12909
+    },
+    "clip-0905191ec139.mp3": {
+      "sha256": "0c58ca2bcf6ccda3",
+      "bytes": 12141
+    },
+    "clip-0e696fd3601c.mp3": {
+      "sha256": "c0401c9afbe3dbe0",
+      "bytes": 11565
+    },
+    "clip-104bd685bcde.mp3": {
+      "sha256": "79a06a3804791d79",
+      "bytes": 11565
+    },
+    "clip-11e1c9e5c6a8.mp3": {
+      "sha256": "39e760152d3fe789",
+      "bytes": 10989
+    },
+    "clip-12064235bbc5.mp3": {
+      "sha256": "ce3d02601c9f25dd",
+      "bytes": 11565
+    },
+    "clip-136abeba98ed.mp3": {
+      "sha256": "298e5b8487e7a296",
+      "bytes": 11565
+    },
+    "clip-15833be5048c.mp3": {
+      "sha256": "a7aea2b9e7fb1dbb",
+      "bytes": 10989
+    },
+    "clip-15fd7286d98e.mp3": {
+      "sha256": "e0410265e2fe9116",
+      "bytes": 12141
+    },
+    "clip-175a4aebb4e7.mp3": {
+      "sha256": "c228c990868d9eb8",
+      "bytes": 11565
+    },
+    "clip-1c4bf92a4e7f.mp3": {
+      "sha256": "738ee0090079ec2b",
+      "bytes": 19245
+    },
+    "clip-1cd1af817c29.mp3": {
+      "sha256": "9232011dbe78eb25",
+      "bytes": 11565
+    },
+    "clip-1f93ecbc17fd.mp3": {
+      "sha256": "e6172b0bde9abe4a",
+      "bytes": 11565
+    },
+    "clip-20647e7d60b4.mp3": {
+      "sha256": "5aa1efd8586f9f77",
+      "bytes": 10989
+    },
+    "clip-20af6b4032c1.mp3": {
+      "sha256": "29cd70d0eafe2699",
+      "bytes": 10221
+    },
+    "clip-2165d0a1cb4d.mp3": {
+      "sha256": "b4baecb5f5f2123f",
+      "bytes": 10989
+    },
+    "clip-23b3a7e1cd6e.mp3": {
+      "sha256": "0fa86a9dea7c2548",
+      "bytes": 10989
+    },
+    "clip-2412b528c7bf.mp3": {
+      "sha256": "30c0ef90045dc0f8",
+      "bytes": 12141
+    },
+    "clip-26ec57e9aa43.mp3": {
+      "sha256": "a92c6e56bd9736d6",
+      "bytes": 10221
+    },
+    "clip-28113a194716.mp3": {
+      "sha256": "2ef1d79e87e0f87f",
+      "bytes": 11565
+    },
+    "clip-2a5a5feac3ec.mp3": {
+      "sha256": "673247ea046387ed",
+      "bytes": 11565
+    },
+    "clip-307f5c58235b.mp3": {
+      "sha256": "329722a8292378f9",
+      "bytes": 10221
+    },
+    "clip-31a7085ba580.mp3": {
+      "sha256": "50ae4329798f22f8",
+      "bytes": 10989
+    },
+    "clip-398912c47193.mp3": {
+      "sha256": "d53e9f3a7f0c4b78",
+      "bytes": 10989
+    },
+    "clip-3afe8b91d91f.mp3": {
+      "sha256": "567005abb7caa141",
+      "bytes": 11565
+    },
+    "clip-3b7c4e20aa4b.mp3": {
+      "sha256": "38bccafd0fca41ff",
+      "bytes": 10989
+    },
+    "clip-3d44cf0b966f.mp3": {
+      "sha256": "bbe1175ed13f4907",
+      "bytes": 12141
+    },
+    "clip-42d4fc3e0b10.mp3": {
+      "sha256": "700c1bfa3a5a03d1",
+      "bytes": 11565
+    },
+    "clip-442dd6be49a2.mp3": {
+      "sha256": "9d12584236550bff",
+      "bytes": 10989
+    },
+    "clip-44431148abe7.mp3": {
+      "sha256": "278ebbe9f9cd4546",
+      "bytes": 10221
+    },
+    "clip-451e5220cbeb.mp3": {
+      "sha256": "96c5b41af429491c",
+      "bytes": 12141
+    },
+    "clip-4d9605f69cf1.mp3": {
+      "sha256": "3c78c7a02522902b",
+      "bytes": 10989
+    },
+    "clip-51e8eee47b27.mp3": {
+      "sha256": "7644317bfad27946",
+      "bytes": 11565
+    },
+    "clip-52c6b6f611ad.mp3": {
+      "sha256": "ec0d87771c16e811",
+      "bytes": 10989
+    },
+    "clip-53daad515442.mp3": {
+      "sha256": "71ef4d22f73ddd83",
+      "bytes": 12909
+    },
+    "clip-56608caf9bb7.mp3": {
+      "sha256": "24d1fdd89a4d7573",
+      "bytes": 10989
+    },
+    "clip-56c65a2215a2.mp3": {
+      "sha256": "5abc7d3cdeca3e54",
+      "bytes": 10221
+    },
+    "clip-5e73306bc926.mp3": {
+      "sha256": "18aab08d62519e3b",
+      "bytes": 10989
+    },
+    "clip-668fbbc3a23b.mp3": {
+      "sha256": "dd0f2c9c7315ceeb",
+      "bytes": 11565
+    },
+    "clip-6b3f55bee6ef.mp3": {
+      "sha256": "60fcb6a0281fb071",
+      "bytes": 11565
+    },
+    "clip-7062cee2e676.mp3": {
+      "sha256": "d33698f1ea147dad",
+      "bytes": 11565
+    },
+    "clip-75e6a5055309.mp3": {
+      "sha256": "458667c565712a73",
+      "bytes": 11565
+    },
+    "clip-7d99ebd9e4ec.mp3": {
+      "sha256": "26e25e87a782f802",
+      "bytes": 10989
+    },
+    "clip-8620eb982ab4.mp3": {
+      "sha256": "20d6a2f869622fb9",
+      "bytes": 11565
+    },
+    "clip-8d358be90ed0.mp3": {
+      "sha256": "ac56ece606674fcc",
+      "bytes": 12141
+    },
+    "clip-902547bac541.mp3": {
+      "sha256": "e8e19f30c98eddf0",
+      "bytes": 10989
+    },
+    "clip-93b63c097612.mp3": {
+      "sha256": "9d0429a6c518e05d",
+      "bytes": 10989
+    },
+    "clip-94680c246431.mp3": {
+      "sha256": "86440e619c3fde78",
+      "bytes": 11565
+    },
+    "clip-9c2872c2206e.mp3": {
+      "sha256": "7291d6c6069df765",
+      "bytes": 10221
+    },
+    "clip-9c423f521bdf.mp3": {
+      "sha256": "cdcc5cae4d72df86",
+      "bytes": 11565
+    },
+    "clip-9e23fb68ec12.mp3": {
+      "sha256": "0a0c97acb40544a0",
+      "bytes": 10989
+    },
+    "clip-a34a349f1270.mp3": {
+      "sha256": "9d3454b22ff88df7",
+      "bytes": 10989
+    },
+    "clip-a51755633af8.mp3": {
+      "sha256": "c0e6d955aa52587c",
+      "bytes": 10989
+    },
+    "clip-a7679f76f4a1.mp3": {
+      "sha256": "76184a5f0bca2920",
+      "bytes": 10989
+    },
+    "clip-a825221082cb.mp3": {
+      "sha256": "037c658871895c44",
+      "bytes": 10989
+    },
+    "clip-aa30d90b9352.mp3": {
+      "sha256": "4290ccf17112d4e1",
+      "bytes": 11565
+    },
+    "clip-aecbf248b13b.mp3": {
+      "sha256": "5d72ed1ba3f7fd95",
+      "bytes": 43629
+    },
+    "clip-b164bd51d5e7.mp3": {
+      "sha256": "c1f91a73efbda4dc",
+      "bytes": 11565
+    },
+    "clip-b48eb9457ff3.mp3": {
+      "sha256": "9d19adb954461739",
+      "bytes": 11565
+    },
+    "clip-b818cf0f56d9.mp3": {
+      "sha256": "c47d7b29b8683604",
+      "bytes": 11565
+    },
+    "clip-b8530cebf119.mp3": {
+      "sha256": "01f1368b74c126d4",
+      "bytes": 12141
+    },
+    "clip-b89953d6f76e.mp3": {
+      "sha256": "ebd525cfdb8e0fc6",
+      "bytes": 11565
+    },
+    "clip-b9f576abb2b3.mp3": {
+      "sha256": "02e472210bb6b7dc",
+      "bytes": 12141
+    },
+    "clip-c059bebd05df.mp3": {
+      "sha256": "bfe034475979181a",
+      "bytes": 10989
+    },
+    "clip-c0706fd5984f.mp3": {
+      "sha256": "eff48ed571fb4e6f",
+      "bytes": 10221
+    },
+    "clip-c421016ba2dc.mp3": {
+      "sha256": "2dcd7fb3fa09c6ee",
+      "bytes": 11565
+    },
+    "clip-c684719e01a9.mp3": {
+      "sha256": "5f765969c1ec9b69",
+      "bytes": 10221
+    },
+    "clip-c8380dad8d5b.mp3": {
+      "sha256": "daab16a1ba944649",
+      "bytes": 11565
+    },
+    "clip-cca1301fc4ac.mp3": {
+      "sha256": "8a676438db88ae80",
+      "bytes": 11565
+    },
+    "clip-cd2c6a171b96.mp3": {
+      "sha256": "d9fff023807413c6",
+      "bytes": 10989
+    },
+    "clip-d431ed508dc7.mp3": {
+      "sha256": "255f6467a8917fb0",
+      "bytes": 10221
+    },
+    "clip-d7657acefc38.mp3": {
+      "sha256": "11fd187d76df8d4d",
+      "bytes": 10989
+    },
+    "clip-d9331fc62edc.mp3": {
+      "sha256": "15363c497636cf37",
+      "bytes": 12909
+    },
+    "clip-dd37f8479c54.mp3": {
+      "sha256": "9d861f9d36bf2087",
+      "bytes": 11565
+    },
+    "clip-e0ecd6a81c95.mp3": {
+      "sha256": "c7c919df417e22ad",
+      "bytes": 11565
+    },
+    "clip-e933c1846fea.mp3": {
+      "sha256": "67f6229a7ff60ffc",
+      "bytes": 12141
+    },
+    "clip-e9972f8c190e.mp3": {
+      "sha256": "3a0587ca46612fd9",
+      "bytes": 45549
+    },
+    "clip-eb0d969a39bf.mp3": {
+      "sha256": "25cbcc7f97a93b58",
+      "bytes": 11565
+    },
+    "clip-ef51a76dc982.mp3": {
+      "sha256": "33567233a1f2691c",
+      "bytes": 10989
+    },
+    "clip-f1a11ebd1fd5.mp3": {
+      "sha256": "bd5f7c5d1963390d",
+      "bytes": 11565
+    },
+    "clip-f42604517ae8.mp3": {
+      "sha256": "6fd748933df00f59",
+      "bytes": 12141
+    },
+    "clip-f63917c0c19a.mp3": {
+      "sha256": "e8dfae357d4ec380",
+      "bytes": 11565
+    },
+    "clip-f67fb0372f37.mp3": {
+      "sha256": "83bf3306c1dc5ae3",
+      "bytes": 11565
+    },
+    "clip-f6c074b368e0.mp3": {
+      "sha256": "373d499b70b6d44a",
+      "bytes": 12141
+    },
+    "clip-f89dffc18137.mp3": {
+      "sha256": "f846c99b046ee820",
+      "bytes": 10989
+    },
+    "clip-f9a60803ab9d.mp3": {
+      "sha256": "06c6f7fa5bbbed33",
+      "bytes": 11565
+    },
+    "clip-fe2ca23e04f5.mp3": {
+      "sha256": "3cae6ad61072f765",
+      "bytes": 11565
+    },
+    "clip-fe48f2a192ad.mp3": {
+      "sha256": "d1f9cffce0245b59",
+      "bytes": 12909
+    },
+    "index.html": {
+      "sha256": "9e22224ed0bf3188",
+      "bytes": 64094
+    },
+    "read-0907df83b1.mp3": {
+      "sha256": "a62658913cc2f98b",
+      "bytes": 535341
+    }
+  },
+  "bundles": {
+    "js/edition.js": {
+      "sha256": "ea991f0e395bb38d",
+      "bytes": 44268
+    },
+    "js/tech3d.js": {
+      "sha256": "2eb7158336a51c82",
+      "bytes": 587823
+    },
+    "css/edition.css": {
+      "sha256": "f5f37adbacaf7f61",
+      "bytes": 53748
+    }
+  },
+  "cover": null
+}
