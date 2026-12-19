@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-19",
+  "edition_no": 3,
+  "kind": "regular",
+  "sections": [
+    "word_wall",
+    "tech_word",
+    "interview",
+    "read_aloud",
+    "puzzle",
+    "comic",
+    "flashback"
+  ],
+  "model": "deepseek-v4.1-flash",
+  "word_source": "lafzi",
+  "tech_term": "Tool Calling",
+  "tech_animation": "agent_loop",
+  "paper": "Adam — A Method for Stochastic Optimization",
+  "counts": {
+    "puzzle_words": 5,
+    "quiz": 3,
+    "spot": 2,
+    "comic_panels": 3,
+    "read_aloud_words": 158,
+    "mega_quiz": 0
+  },
+  "wish_answered": false
+}
