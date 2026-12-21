@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-21",
+  "edition_no": 5,
+  "page": {
+    "clip-1c4bf92a4e7f.mp3": {
+      "sha256": "738ee0090079ec2b",
+      "bytes": 19245
+    },
+    "clip-b5e09fcf3fc5.mp3": {
+      "sha256": "1e9adb8f20c0702d",
+      "bytes": 35181
+    },
+    "clip-d9331fc62edc.mp3": {
+      "sha256": "15363c497636cf37",
+      "bytes": 12909
+    },
+    "clip-dba25f1d1726.mp3": {
+      "sha256": "2e2c366711b44a26",
+      "bytes": 33261
+    },
+    "index.html": {
+      "sha256": "21195818992c8184",
+      "bytes": 25265
+    }
+  },
+  "bundles": {
+    "js/edition.js": {
+      "sha256": "ea991f0e395bb38d",
+      "bytes": 44268
+    },
+    "js/tech3d.js": {
+      "sha256": "2eb7158336a51c82",
+      "bytes": 587823
+    },
+    "css/edition.css": {
+      "sha256": "f5f37adbacaf7f61",
+      "bytes": 53748
+    }
+  },
+  "cover": null
+}
