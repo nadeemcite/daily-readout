@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-22",
+  "edition_no": 6,
+  "kind": "lite",
+  "sections": [
+    "word_wall",
+    "puzzle",
+    "flashback"
+  ],
+  "model": null,
+  "word_source": "lafzi",
+  "tech_term": null,
+  "tech_animation": null,
+  "paper": "Batch Normalization",
+  "counts": {
+    "puzzle_words": 5,
+    "quiz": 3,
+    "spot": 2,
+    "comic_panels": 0,
+    "read_aloud_words": 0,
+    "mega_quiz": 0
+  },
+  "wish_answered": false
+}
