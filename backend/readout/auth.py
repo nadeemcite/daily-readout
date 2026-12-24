@@ -310,7 +310,7 @@ def is_public(path: str) -> bool:
 # ---------------------------------------------------------------- pages (warm newspaper look)
 _PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>Roz ka Akhbaar · {title}</title><link rel="stylesheet" href="/assets/css/fonts.css">
+<title>Daily Reader · {title}</title><link rel="stylesheet" href="/assets/css/fonts.css">
 <style>
 :root{{--ink:#1d1b2f;--soft:#4a4763;--paper:#fff8e7;--paper2:#fff1cc;--sun:#ffd23f;--coral:#ff6b6b}}
 *{{box-sizing:border-box}}body{{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;
@@ -328,7 +328,7 @@ border-radius:14px;box-shadow:3px 3px 0 var(--ink)}}.btn:hover{{transform:transl
 .btn svg{{width:20px;height:20px;background:#fff;border-radius:50%;padding:2px}}
 .small{{font-size:.9rem}}.small a{{color:var(--ink)}}.err{{color:#b3261e}}.stamp{{font-size:2.4rem}}
 </style></head><body><main>
-<p class="mast">Roz ka Akhbaar</p><hr class="rule"><p class="date">The Daily Readout · {tagline}</p>
+<p class="mast">Daily Reader</p><hr class="rule"><p class="date">The Daily Readout · {tagline}</p>
 {body}
 </main></body></html>"""
 

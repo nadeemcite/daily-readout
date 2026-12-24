@@ -1,4 +1,4 @@
-# Daily Readout ("Roz ka Akhbaar") — Plan
+# Daily Readout ("Daily Reader") — Plan
 
 ## Goal
 Every day Nadeem gets one colorful, interactive, kids-newspaper-style HTML edition that is fun enough to actually read.

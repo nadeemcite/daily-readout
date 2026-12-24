@@ -32,7 +32,7 @@ export function Masthead() {
       </div>
       <div className="mast-main">
         <div className="mast-title">
-          <h1><span className="t1">Roz</span> <span className="t2">ka</span> <span className="t3">Akhbaar</span></h1>
+          <h1><span className="t1">Daily</span> <span className="t3">Reader</span></h1>
           <p className="mast-sub">The Daily Readout · {e.masthead.tagline}</p>
         </div>
         <div className="mast-stats">

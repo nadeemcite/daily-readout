@@ -31,7 +31,7 @@ export default function Edition({ payload, me }: { payload: EditionPayload; me: 
         <Wish />
       </main>
       <footer className="foot">
-        <p>Roz ka Akhbaar · edition No. {e.masthead.edition_no} · made with code, crayons &amp; a little AI</p>
+        <p>Daily Reader · edition No. {e.masthead.edition_no} · made with code, crayons &amp; a little AI</p>
         <p><a href="/">All editions</a> · <a href="/profile">Your profile</a> · <a href="#top">Back to top ↑</a></p>
       </footer>
       <canvas id="confetti" aria-hidden="true" />

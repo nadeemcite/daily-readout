@@ -121,7 +121,7 @@ class CluesOut(Strict):
 
 # ---------------------------------------------------------------- prompts
 SYSTEM = (
-    "You write content for 'Roz ka Akhbaar' (The Daily Readout), a colorful kids-newspaper-style daily "
+    "You write content for 'Daily Reader' (The Daily Readout), a colorful kids-newspaper-style daily "
     "edition shared by many readers: adults (many from India) improving their English vocabulary and "
     "preparing for AI/ML engineering interviews. Talk to the reader as 'you'; never name, describe or "
     "invent a specific real reader. Voice: playful, warm, clear, simple English; Hinglish in Roman script "

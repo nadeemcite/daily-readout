@@ -64,7 +64,7 @@ def cookie_attrs(r, name) -> str:
 # ---------------------------------------------------------------- start
 def test_login_page_is_public_and_themed(client):
     r = client.get("/login?next=/e/2026-12-17/")
-    assert r.status_code == 200 and "Sign in with Google" in r.text and "Roz ka Akhbaar" in r.text
+    assert r.status_code == 200 and "Sign in with Google" in r.text and "Daily Reader" in r.text
     assert 'href="/auth/google?next=%2Fe%2F2026-12-17%2F"' in r.text
     assert r.headers["cache-control"] == "no-store"
     assert client.head("/login").status_code == 200

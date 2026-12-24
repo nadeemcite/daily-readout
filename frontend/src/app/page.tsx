@@ -9,7 +9,7 @@ const short = (iso: string) => {
   return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 };
 
-export const metadata = { title: "Roz ka Akhbaar · All editions" };
+export const metadata = { title: "Daily Reader · All editions" };
 
 export default async function Archive() {
   const [list, me] = await Promise.all([
@@ -22,7 +22,7 @@ export default async function Archive() {
       <header className="masthead">
         <div className="mast-strip"><span>All editions</span><UserChip me={me} /></div>
         <div className="mast-main"><div className="mast-title">
-          <h1><span className="t1">Roz</span> <span className="t2">ka</span> <span className="t3">Akhbaar</span></h1>
+          <h1><span className="t1">Daily</span> <span className="t3">Reader</span></h1>
           <p className="mast-sub">The Daily Readout · all editions</p>
         </div></div>
       </header>

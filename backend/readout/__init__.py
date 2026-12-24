@@ -1,4 +1,4 @@
-"""Daily Readout (Roz ka Akhbaar)."""
+"""Daily Readout (Daily Reader)."""
 
 from pathlib import Path
 

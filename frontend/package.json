@@ -1,7 +1,7 @@
 {
   "name": "readout-frontend",
   "private": true,
-  "description": "Roz ka Akhbaar web app (Next.js). Talks to the FastAPI backend through /api, /auth and /media.",
+  "description": "Daily Reader web app (Next.js). Talks to the FastAPI backend through /api, /auth and /media.",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",

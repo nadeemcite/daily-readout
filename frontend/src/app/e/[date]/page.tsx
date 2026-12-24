@@ -7,7 +7,7 @@ type Props = { params: Promise<{ date: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { date } = await params;
-  return { title: `Roz ka Akhbaar · ${date}` };
+  return { title: `Daily Reader · ${date}` };
 }
 
 export default async function EditionPage({ params }: Props) {

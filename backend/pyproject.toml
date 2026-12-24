@@ -1,7 +1,7 @@
 [project]
 name = "readout"
 version = "0.1.0"
-description = "Daily Readout (Roz ka Akhbaar): a daily kids-newspaper-style reading edition"
+description = "Daily Readout (Daily Reader): a daily kids-newspaper-style reading edition"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115",

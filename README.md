@@ -1,4 +1,4 @@
-# Daily Readout — "Roz ka Akhbaar"
+# Daily Readout — "Daily Reader"
 
 Daily kids-newspaper-style reading edition. See `Plan.md`, `docs/workflow.md` and `docs/restructure-plan.md`.
 

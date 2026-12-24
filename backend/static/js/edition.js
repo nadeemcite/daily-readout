@@ -1,4 +1,4 @@
-/* Roz ka Akhbaar — edition interactivity.
+/* Daily Reader — edition interactivity.
    Answers are saved and scored on the server (/api/state, /api/response, /api/read, /api/submit);
    sample editions that are not in the database fall back to this browser's localStorage. */
 (async () => {
