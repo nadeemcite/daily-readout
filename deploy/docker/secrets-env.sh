@@ -15,11 +15,10 @@ map=(
   READOUT_OLLAMA_API_KEY=ollama_api_key
   READOUT_EDITION_TOKEN=readout_edition_token
   READOUT_ELEVENLABS_API_KEY=elevenlabs_api_key
-  READOUT_TODOIST_TOKEN=todist_api_key
   GOOGLE_OAUTH_CLIENT_ID=google_oauth_client_id
   GOOGLE_OAUTH_CLIENT_SECRET=google_oauth_client_secret
 )
-optional=" READOUT_OLLAMA_API_KEY READOUT_ELEVENLABS_API_KEY READOUT_TODOIST_TOKEN "
+optional=" READOUT_OLLAMA_API_KEY READOUT_ELEVENLABS_API_KEY "
 
 umask 077
 mkdir -p "$(dirname "$out")"

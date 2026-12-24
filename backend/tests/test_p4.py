@@ -12,9 +12,8 @@ from test_p2 import BANK, LOG, Fake, st  # noqa: F401  (st is a fixture)
 
 from readout import animate, generator, picker, render, scenes, wordbank
 from readout.config import ROOT
-from readout.schema import Edition, Panel, TechWord
+from readout.schema import Panel, TechWord
 
-STATIC = ROOT / "static"
 SAMPLES = sorted((ROOT / "content" / "editions").glob("*.json"))
 
 
@@ -73,10 +72,8 @@ def test_panel_new_fields_optional_and_strict():
 
 
 @pytest.mark.parametrize("path", SAMPLES, ids=lambda p: p.stem)
-def test_existing_editions_still_validate_and_render(path, tmp_path):
-    ed = render.load_edition(path)
-    html = render.render_edition(ed, tmp_path).read_text()
-    assert f"art-{ed.word_wall.illustration}" in html
+def test_existing_editions_still_validate(path):
+    assert render.load_edition(path).word_wall.illustration in scenes.MOTIFS
 
 
 # ---------------------------------------------------------------- generator
@@ -155,58 +152,23 @@ def test_animate_keeps_steps_when_labels_do_not_fit(st):
 
 
 # ---------------------------------------------------------------- rendering + assets
-def _sample() -> dict:
-    return json.loads((ROOT / "content" / "editions" / "2026-12-16.json").read_text())
+def test_page_has_art_for_every_choice():
+    """The generator may pick any of these, so the Next.js page needs an SVG for each."""
+    art = (ROOT.parent / "frontend/src/components/edition/art.ts").read_text(encoding="utf-8")
 
+    def keys(name):
+        return set(json.loads(re.search(rf"export const {name}: [^=]+= (\{{.*?\n\}});", art, re.S).group(1)))
 
-def test_every_motif_and_comic_template_renders(tmp_path):
-    d = _sample()
-    for i, m in enumerate(scenes.MOTIFS):
-        d["word_wall"]["illustration"] = m
-        sc = scenes.COMIC_SCENES[i % len(scenes.COMIC_SCENES)]
-        prop = scenes.COMIC_PROPS[i % len(scenes.COMIC_PROPS)]
-        act = scenes.COMIC_ACTIONS[i % len(scenes.COMIC_ACTIONS)]
-        for p in d["comic"]["panels"]:
-            p.update(scene=sc, prop=prop, action=act, actor="pixel", sfx="ZAP!")
-        html = render.render_edition(Edition.model_validate(d), tmp_path / m).read_text()
-        art = re.search(r'<div class="word-art art-(\w+)"[^>]*>(.*?)</div>', html, re.S)
-        assert art and art.group(1) == m and art.group(2).count("<path") + art.group(2).count("<circle") >= 2
-        assert f"scene-{sc}" in html and 'class="bd"' in html and f"prop-{prop}" in html
-        assert f"act-{act}" in html and "ZAP!" in html
-
-
-def test_scene_markup_lazy_and_self_hosted(tmp_path):
-    d = _sample()
-    d["tech_word"].update(animation="vectors", tokens=["a", "b", "c", "d"])
-    d["tech_word"]["steps"] = [{"label": f"s{i}", "caption": "c"} for i in range(4)]
-    html = render.render_edition(Edition.model_validate(d), tmp_path).read_text()
-    assert re.search(r'id="scene3d" data-scene="vectors" data-src="/assets/js/tech3d\.js\?v=[0-9a-f]{10}"', html)
-    assert 'id="steps-row"' in html  # the step chips stay as controls and as the no-WebGL fallback
-    assert '"scene": "vectors"' in html
-    assert "<script" in html and "tech3d.js\"></script>" not in html  # never loaded eagerly
-    for url in re.findall(r'(?:<script[^>]+src|<link[^>]+href|<img[^>]+src|<source[^>]+src)="(https?://[^"]+)"', html):
-        pytest.fail(f"external asset {url}")
-    d["tech_word"].update(animation="steps", tokens=[])
-    assert "scene3d" not in render.render_edition(Edition.model_validate(d), tmp_path / "s").read_text()
-
-
-def test_bundle_is_self_contained_and_licensed():
-    js = (STATIC / "js" / "tech3d.js").read_text(encoding="utf-8")
-    assert "export{" in js and "mount" in js and "SPDX-License-Identifier: MIT" in js
-    for name in scenes.SCENES_3D:
-        assert name in js
-    urls = set(re.findall(r"https?://[\w./-]+", js))
-    assert urls <= {"http://www.w3.org/1999/xhtml"}, urls  # namespace string only, nothing is fetched
-    src = json.loads((ROOT.parent / "frontend" / "package.json").read_text())  # sources live in the Next app now
-    assert src["dependencies"]["three"] and "esbuild" in src["scripts"]["bundle-legacy-3d"]
+    assert keys("WORD_ART") == set(scenes.MOTIFS)
+    assert keys("BACKDROP") == set(scenes.COMIC_SCENES) and keys("PROP") == set(scenes.COMIC_PROPS)
+    assert keys("PIXEL") == keys("ZARA") == {"happy", "proud", "worried", "shocked", "smug"}
 
 
 def test_frontend_lazy_loads_and_respects_reduced_motion():
-    js = (STATIC / "js" / "edition.js").read_text(encoding="utf-8")
-    assert "import(box.dataset.src)" in js and 'rootMargin: "300px"' in js and "box.remove()" in js
-    assert "setInterval(tick, 5000)" in js
-    css = (STATIC / "css" / "edition.css").read_text(encoding="utf-8")
+    src = ROOT.parent / "frontend" / "src"
+    tech = (src / "components" / "edition" / "Tech.tsx").read_text(encoding="utf-8")
+    assert re.search(r"\bimport\(", tech) and 'rootMargin: "300px"' in tech  # three.js loads only near the card
+    css = (src / "app" / "styles" / "edition.css").read_text(encoding="utf-8")
     assert re.search(r"prefers-reduced-motion: reduce\)\s*\{\s*\*, \*::before, \*::after \{ animation: none", css)
-    assert ".strip.anim .panel" in css  # reveal only when JS opted in (skipped under reduced motion)
     main = (ROOT.parent / "frontend" / "src" / "tech3d" / "main.js").read_text(encoding="utf-8")
     assert "reduced" in main and "IntersectionObserver" in main and "document.hidden" in main

@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily Readout timer: 14:00/15:30/17:00 UTC; the job runs at 21:00 local, catch-up at 22:30 local only if missed
+Description=Daily Reader timer: 14:00/15:30/17:00 UTC; the job runs at 21:00 local, catch-up at 22:30 local only if missed
 
 [Timer]
 OnCalendar=*-*-* 14:00:00 UTC

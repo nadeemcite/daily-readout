@@ -3,7 +3,7 @@ import type { EditionPayload, MePayload } from "@/lib/types";
 import { EditionProvider } from "./context";
 import { Comic, Done, LoadWarn } from "./Finish";
 import { Interview } from "./Interview";
-import { Puzzles, Sunday } from "./Puzzles";
+import { Puzzles } from "./Puzzles";
 import { ReadAloud } from "./ReadAloud";
 import { Asked, Flashback, Wish, WordWall } from "./Sections";
 import { Tech } from "./Tech";
@@ -18,7 +18,6 @@ export default function Edition({ payload, me }: { payload: EditionPayload; me: 
       <Masthead />
       <SecNav />
       <main className="paper">
-        <Sunday />
         <WordWall />
         <Asked />
         <Tech />

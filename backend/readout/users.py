@@ -1,7 +1,7 @@
 """Users (restructure Phase 2): anyone with a verified Google account gets their own space.
 
 - The **owner** (env READOUT_OWNER_EMAIL, default auth.DEFAULT_ALLOWED) keeps the owner-only features:
-  wishes, Lafzi spaced repetition, Todoist and public score commits. All rows that existed before
+  wishes and Lafzi spaced repetition. All rows that existed before
   multi-user (user_id NULL) belong to the owner: `ensure_owner` moves them, right after migrating.
 - Everyone else answers the same shared edition; their answers, streaks, badges and profile are theirs.
 - Usage caps (non-owners only): recordings, model-graded answers and on-demand audio per day.

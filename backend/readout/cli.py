@@ -1,4 +1,4 @@
-"""Command line: readout {migrate,dbcheck,secrets,render,tts,serve,generate,wordbank-import,papers-sync,edition-token,link,glossary,usage,...}."""
+"""Command line: readout {migrate,dbcheck,secrets,tts,serve,generate,wordbank-import,papers-sync,edition-token,link,glossary,usage,...}."""
 
 from __future__ import annotations
 
@@ -13,43 +13,38 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("dbcheck", help="test the DB connection (prints no credentials)")
     s = sub.add_parser("secrets", help="show where each secret resolves from (never values)")
     s.add_argument("--gsm", action="store_true", help="also probe Google Secret Manager")
-    r = sub.add_parser("render", help="render edition JSON to static HTML")
-    r.add_argument("content", nargs="*", help="edition JSON files (default: content/editions/*.json)")
-    r.add_argument("--no-audio", action="store_true", help="skip building Phonon Read-Aloud audio")
     t = sub.add_parser("tts", help="(re)build Phonon audio: Read-Aloud track + Word Wall clips")
     t.add_argument("content", nargs="*", help="edition JSON files (default: all)")
     t.add_argument("--force", action="store_true", help="rebuild even if the script did not change")
     v = sub.add_parser("serve", help="run the FastAPI app")
     v.add_argument("--host", default="127.0.0.1")
     v.add_argument("--port", type=int, default=None)
-    g = sub.add_parser("generate", help="generate (and render) the edition for a date")
+    g = sub.add_parser("generate", help="generate, publish and voice the edition for a date")
     g.add_argument("--date", help="YYYY-MM-DD (default: today in the configured timezone)")
     g.add_argument("--force", action="store_true", help="regenerate an existing edition (refused if answered)")
     g.add_argument("--lite", action="store_true", help="skip the model: deterministic lite edition")
-    g.add_argument("--no-render", action="store_true", help="only write DB + content JSON")
-    g.add_argument("--no-audio", action="store_true", help="render without building Phonon audio")
+    g.add_argument("--no-audio", action="store_true", help="do not build the Phonon audio")
     sub.add_parser("wordbank-import", help="one-time, idempotent import of the Lafzi word bank + review log (read-only gh)")
     sub.add_parser("papers-sync", help="refresh content/papers.json from nadeemcite/research-papers")
     sub.add_parser("edition-token", help="create the readout_edition_token secret in Secret Manager if missing")
     lk = sub.add_parser("link", help="print the clean edition link for a date (the site uses Google sign-in)")
     lk.add_argument("--date", help="YYYY-MM-DD (default: today)")
-    an = sub.add_parser("animate", help="P4: add animation fields to an existing edition (one model call), then render")
+    an = sub.add_parser("animate", help="P4: add animation fields to an existing edition (one model call), then rebuild its audio")
     an.add_argument("--date", help="YYYY-MM-DD (default: today)")
-    an.add_argument("--no-render", action="store_true")
+    an.add_argument("--no-audio", action="store_true")
     gl = sub.add_parser("glossary", help="add tap-a-word meanings to existing editions (one model call each), "
-                                         "build the word clips, then render")
+                                         "then build the word clips")
     gl.add_argument("--date", action="append", help="YYYY-MM-DD (repeatable; default: every edition without one)")
     gl.add_argument("--force", action="store_true", help="rewrite a glossary that already exists")
-    gl.add_argument("--no-render", action="store_true")
+    gl.add_argument("--no-audio", action="store_true")
     u = sub.add_parser("usage", help="LLM tokens + cost for a date")
     u.add_argument("--date")
     # ---- P5 automation
-    dl = sub.add_parser("daily", help="P5: the 21:00 job (gate, generate, render, commits 1+2, push, Todoist)")
-    dl.add_argument("--dry-run", action="store_true", help="show what would happen; write/commit/push/create nothing")
+    dl = sub.add_parser("daily", help="the 21:00 job (gate, generate, publish, audio)")
+    dl.add_argument("--dry-run", action="store_true", help="show what would happen; write nothing")
     dl.add_argument("--date", help="run for this edition date (skips the 21:00 gate, not the arm switch)")
     dl.add_argument("--now", help="pretend it is this UTC time (ISO), for checking the gate")
-    dl.add_argument("--no-push", action="store_true")
-    dl.add_argument("--no-todoist", action="store_true")
+    dl.add_argument("--no-audio", action="store_true")
     am = sub.add_parser("automation", help="P5: status | arm | disarm (the timer no-ops while disarmed)")
     am.add_argument("action", choices=["status", "arm", "disarm"])
     al = sub.add_parser("alerts", help="P5: list unacknowledged alerts for Bob (or --all); acknowledge them")
@@ -57,15 +52,6 @@ def main(argv: list[str] | None = None) -> int:
     al.add_argument("--ack", nargs="+", metavar="ID")
     al.add_argument("--ack-all", action="store_true")
     al.add_argument("--json", action="store_true")
-    td = sub.add_parser("todoist", help="P5: create the edition's Reading Task (idempotent); --dry-run shows the payload")
-    td.add_argument("--date")
-    td.add_argument("--dry-run", action="store_true")
-    sc = sub.add_parser("scores-sync", help="P5: commit 3 catch-up - commit pending score summaries (and push)")
-    sc.add_argument("--no-push", action="store_true")
-    sn = sub.add_parser("sunday", help="P5: turn a Sunday's edition into the Sunday special (+ cached cover), render")
-    sn.add_argument("--date")
-    sn.add_argument("--no-cover", action="store_true")
-    sn.add_argument("--no-render", action="store_true")
     a = p.parse_args(argv)
 
     if a.cmd == "migrate":
@@ -88,11 +74,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"gcp project: {'set' if gcp_project() else 'not set'}")
         for k, src in status(use_gsm=a.gsm).items():
             print(f"  {k:16} {src}")
-    elif a.cmd == "render":
-        from .render import render_all
-
-        for out in render_all(a.content or None, audio=not a.no_audio):
-            print(out)
     elif a.cmd == "tts":
         import time
         from pathlib import Path
@@ -133,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
         return _link(a)
     elif a.cmd == "animate":
         from .animate import animate
-        from .render import render_all
+        from .render import build_audio
 
         day = _day(a.date)
         ed, u = animate(day)
@@ -142,13 +123,13 @@ def main(argv: list[str] | None = None) -> int:
               f"{' ' + str(len(t.tokens)) + ' labels' if t and t.tokens else ''}, "
               f"comic {[p.action for p in ed.comic.panels] if ed.comic else '-'}")
         print(f"  llm today: {u['calls']} calls, ${u['cost_usd']:.4f}")
-        if not a.no_render:
-            render_all()
+        if not a.no_audio:
+            print(f"  audio: {build_audio(ed)}")
     elif a.cmd == "glossary":
         from datetime import date as _date
 
         from . import glossary
-        from .render import CONTENT_DIR, render_all
+        from .render import CONTENT_DIR, build_audio
 
         days = [_day(d) for d in a.date] if a.date else [_date.fromisoformat(f.stem) for f in sorted(CONTENT_DIR.glob("*.json"))]
         for day in days:
@@ -158,8 +139,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"glossary {day}: failed ({str(e)[:200]})")
                 continue
             print(f"glossary {day}: {n} words" if ed.read_aloud else f"glossary {day}: no Read-Aloud story")
-        if not a.no_render:
-            render_all(audio=True)  # builds the new word clips too
+            if not a.no_audio:
+                print(f"  audio: {build_audio(ed)}")
     elif a.cmd == "usage":
         from . import llm
         from .store import Store
@@ -167,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
         day = _day(a.date)
         u = llm.usage(Store.open(), day)
         print(f"{day}: {u}")
-    elif a.cmd in ("daily", "automation", "alerts", "todoist", "scores-sync", "sunday"):
+    elif a.cmd in ("daily", "automation", "alerts"):
         return _p5(a)
     elif a.cmd == "serve":
         import uvicorn
@@ -190,7 +171,7 @@ def _day(s: str | None):
 
 def _generate(a: argparse.Namespace) -> int:
     from . import generator
-    from .render import render_all
+    from .render import build_audio
     from .store import Store
 
     day = _day(a.date)
@@ -208,10 +189,9 @@ def _generate(a: argparse.Namespace) -> int:
     u = r.usage
     print(f"  llm: {u['calls']} calls ({u['cached']} cached), {u['prompt_tokens']} prompt + "
           f"{u['completion_tokens']} completion tokens, ${u['cost_usd']:.4f}")
-    if not a.no_render:
-        render_all(audio=not a.no_audio)
-        generator.mark_published(st, day)
-        print(f"  rendered: site/e/{day}/index.html")
+    generator.mark_published(st, day)
+    if not a.no_audio:
+        print(f"  audio: {build_audio(ed)}")
     return 0
 
 
@@ -271,8 +251,7 @@ def _p5(a: argparse.Namespace) -> int:
         now = datetime.fromisoformat(a.now) if a.now else None
         if now and now.tzinfo is None:
             now = now.replace(tzinfo=timezone.utc)
-        rep = daily.run(now=now, day=_day(a.date) if a.date else None, dry_run=a.dry_run,
-                        push=not a.no_push, use_todoist=not a.no_todoist)
+        rep = daily.run(now=now, day=_day(a.date) if a.date else None, dry_run=a.dry_run, audio=not a.no_audio)
         print(f"daily {rep.day or '-'}: {rep.action}{'' if rep.ok else ' (with failures, see readout alerts)'}")
         for k, v in rep.steps.items():
             print(f"  {k:16} {v}")
@@ -308,39 +287,5 @@ def _p5(a: argparse.Namespace) -> int:
         for r in [] if a.json else rows:
             print(f"{r['id']}  {r['level']:8} {r['source']:9} {r.get('date') or '-':10} "
                   f"{'(acked) ' if r.get('ack') else ''}{r['message']}")
-        return 0
-    if a.cmd == "todoist":
-        from . import todoist
-
-        day = _day(a.date)
-        try:
-            out = todoist.ensure_task(day, dry_run=a.dry_run)
-        except todoist.TodoistError as e:
-            print(f"todoist {day}: FAILED - {e}")
-            return 1
-        print(f"todoist {day}: " + json.dumps(out, ensure_ascii=False))
-        return 0
-    if a.cmd == "scores-sync":
-        from . import daily, gitflow
-        from .scoring import SUMMARY_DIR
-
-        g = gitflow.Git.from_config()
-        done = daily.catch_up_scores(g, SUMMARY_DIR)
-        print(f"scores-sync: committed {', '.join(done) or 'nothing'}")
-        if done and not a.no_push:
-            print(f"  {g.push()}")
-        return 0
-    if a.cmd == "sunday":
-        from .render import render_all
-        from .sunday import make_special
-
-        day = _day(a.date)
-        ed, notes = make_special(day, cover=not a.no_cover)
-        print(f"sunday {day}: {len(ed.sunday.mega_quiz) if ed.sunday else 0} mega-quiz questions, "
-              f"{len(ed.sunday.report) if ed.sunday else 0} report rows, cover {ed.sunday.cover_image or '-'}")
-        for n in notes:
-            print(f"  note: {n}")
-        if not a.no_render:
-            render_all()
         return 0
     return 2

@@ -1,11 +1,10 @@
-# Daily Readout configuration. NO secret values here: only secret *names*.
+# Daily Reader configuration. NO secret values here: only secret *names*.
 timezone_schedule:
   - {until: "2026-12-20", tz: "Asia/Bangkok"}
   - {until: null, tz: "Asia/Kolkata"}
 
 site:
   base_url: "https://read.devnadeem.com"
-  out_dir: "site"
   preview_host: "127.0.0.1"
   preview_port: 8410
 
@@ -73,7 +72,7 @@ auth:
   public_base_url: "https://read.devnadeem.com"
 
 # Multi-user (restructure Phase 2). The owner (env READOUT_OWNER_EMAIL) is uncapped and keeps the
-# owner-only features (wishes, Lafzi word bank, Todoist, public score commits).
+# owner-only features (wishes, Lafzi word bank).
 users:
   daily_caps: {read: 3, grade: 10, speak: 50}   # per non-owner user per day
   spend_alert_usd: 2.0        # alert Bob once a day when today's model spend passes this
@@ -87,8 +86,6 @@ secrets:
   openai_api_key:   {env: READOUT_OPENAI_API_KEY,   gsm: openai_api_key}
   db_url:           {env: READOUT_DB_URL,           gsm: readout_db_url}
   db_ca_cert:       {env: READOUT_DB_CA_CERT,       gsm: digital-ocean-cred}
-  todoist_token:    {env: READOUT_TODOIST_TOKEN,    gsm: todist_api_key}   # sic
-  github_token:     {env: READOUT_GITHUB_TOKEN,     gsm: readout-github-token}
   audio_server_token: {env: READOUT_AUDIO_SERVER_TOKEN, gsm: readout_audio_server_token}  # only for a non-local URL
   elevenlabs_api_key: {env: READOUT_ELEVENLABS_API_KEY, gsm: elevenlabs_api_key}
   edition_token:    {env: READOUT_EDITION_TOKEN,    gsm: readout_edition_token}
@@ -97,26 +94,9 @@ secrets:
 
 # Automation (P5). A systemd user timer fires at 14:00, 15:30 and 17:00 UTC; `readout daily` runs only when it is
 # run_at in Nadeem's local timezone for that date (see timezone_schedule), so the ICT->IST switch on
-# 21 Dec 2026 needs no edit. Nothing runs, commits or pushes until `readout automation arm`.
+# 21 Dec 2026 needs no edit. Nothing runs until `readout automation arm`.
 automation:
   run_at: "21:00"
   window_minutes: 45          # accept a late timer start up to 21:44 local (catch-up: 22:30-23:14)
   catchup_at: "22:30"         # same-night catch-up, only if that date's run did not complete
   fire_utc: ["14:00", "15:30", "17:00"]
-  repo: ".."                  # git repo root (the parent of backend/) that public/ is committed to
-  remote: origin
-  branch: main
-  public_dir: public          # ONLY public-safe derived files live here (no word-bank words, no answers)
-  todoist:
-    enabled: true
-    content: "📰 Reading Task"
-    label: reading
-    due_local: "01:30"        # next day, local time
-    reminder_local: "22:30"   # same evening; best effort (time reminders need Todoist Pro)
-    link_with_token: false    # ignored: links are always the clean /e/<date>/ URL (Google sign-in)
-  sunday:
-    cover_model: "gpt-image-2"
-    cover_size: "1024x1024"
-    cover_quality: "low"
-    cover_format: "webp"
-    usd_per_cover_estimate: 0.02

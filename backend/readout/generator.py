@@ -6,7 +6,7 @@ Flow (Plan.md › Daily flow):
      pydantic schema. On invalid output: the next model retries with the error fed
      back (the writer gets three tries, the other calls two).
   3. If that fails too: a deterministic "lite" edition from word-bank data (no model at all).
-  4. Store the edition + items in the DB, write content/editions/<date>.json, render HTML.
+  4. Store the edition + items in the DB, write content/editions/<date>.json.
 """
 
 from __future__ import annotations
@@ -121,7 +121,7 @@ class CluesOut(Strict):
 
 # ---------------------------------------------------------------- prompts
 SYSTEM = (
-    "You write content for 'Daily Reader' (The Daily Readout), a colorful kids-newspaper-style daily "
+    "You write content for 'Daily Reader', a colorful kids-newspaper-style daily "
     "edition shared by many readers: adults (many from India) improving their English vocabulary and "
     "preparing for AI/ML engineering interviews. Talk to the reader as 'you'; never name, describe or "
     "invent a specific real reader. Voice: playful, warm, clear, simple English; Hinglish in Roman script "

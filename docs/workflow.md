@@ -1,38 +1,21 @@
-# Daily Readout — workflow
+# Daily Reader — workflow
 
 ## Daily pipeline
 
 ```mermaid
 flowchart TD
-  subgraph Evening["Evening (cron 21:00 local: Asia/Bangkok → Asia/Kolkata after 2026-12-20)"]
-    cron[cron] --> gen[generator.py]
-    gen --> pick[pick due words · tech word · interview Q<br/>spaced repetition from DB]
-    pick --> llm{Ollama Cloud<br/>strict JSON}
-    llm -->|valid| validate[pydantic schema check]
-    llm -->|invalid| retry[retry with other model, 3 tries in all] --> validate2{valid?}
-    validate2 -->|no| lite[lite edition fallback]
-    validate2 -->|yes| validate
-    validate --> puzzles[deterministic puzzles<br/>word search · quiz · spot-the-word]
-    lite --> puzzles
-    puzzles --> render[Jinja2 render + SVG/canvas/three.js<br/>Manim clips]
-    render --> site["static site /e/YYYY-MM-DD/"]
-    render --> c1[commit 1: content] --> c2[commit 2: assets] --> push[push to GitHub]
-    render --> todo["Todoist: '📰 Reading Task'<br/>due 01:30 next day, label reading"]
-  end
-
-  subgraph Reading["Night (Nadeem reads)"]
-    user((Nadeem)) -->|secret link token| site
-    site --> api[FastAPI /api/response]
-    api --> grade[grading model<br/>sentence · interview · read-aloud STT]
-    grade --> db[(Postgres readout<br/>SQLite locally)]
-    api --> db
-    api --> streak[streaks + badges]
-    streak --> c3[commit 3: score summary only]
-  end
-
+  timer[21:00 local timer] --> pick[pick due words · tech word · interview Q]
+  pick --> llm{Ollama Cloud<br/>strict JSON}
+  llm -->|invalid, 3 tries| lite[lite edition fallback]
+  llm -->|valid| puzzles[puzzles built in code]
+  lite --> puzzles
+  puzzles --> db[(Postgres)]
+  puzzles --> audio[Phonon audio on disk]
+  db --> api[FastAPI] --> web[Next.js pages]
+  audio --> api
+  web -->|answers| api --> grade[grading · streak · spaced repetition] --> db
   db -. next day's due list .-> pick
-  gen -. failure .-> alert[alert Bob → Raghav → Nadeem]
-  push -. failure .-> alert
+  db --> backup[daily pg_dump, 14 kept]
 ```
 
 ## Data model
@@ -54,7 +37,7 @@ erDiagram
 ```
 
 ## Curiosity Inbox
-Wishes enter only through the edition's "Kuch naya jaanna hai?" box (POST `/api/wish`, P3). `wishes.source` allows only `edition` (migration 0003); there is no Todoist import for wishes.
+Wishes enter only through the edition's "Kuch naya jaanna hai?" box (POST `/api/wish`, P3). `wishes.source` allows only `edition` (migration 0003); there is no other import.
 
 ## Spaced repetition (Lafzi rules)
 missed → +1 day (stage reset) · close → +3 days · correct → +7, then +14, then +30.
@@ -69,5 +52,4 @@ values are never committed, logged or printed. `python -m readout secrets` shows
   from `digital_ocean_db_*` secrets, stores it as secret `readout_db_url`, writes the CA cert to
   `~/.config/readout/do-ca.crt` (600) and a gitignored 600 `.env`. At runtime the app reads
   `READOUT_DB_URL` (env/.env) or Secret Manager; with neither it falls back to SQLite `data/readout.sqlite3`.
-- Todoist token: secret `todist_api_key` (sic) → `READOUT_TODOIST_TOKEN`.
 - Preview: `python -m readout serve` → http://127.0.0.1:8410/

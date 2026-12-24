@@ -3,7 +3,7 @@
 // Sample editions that are not in the database fall back to this browser's localStorage.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api, retryable, withRetry } from "@/lib/api";
-import type { EditionPayload, MePayload, StatePayload, StoredResponse, Streak, Summary, WeekDay } from "@/lib/types";
+import type { EditionPayload, MePayload, StatePayload, StoredResponse, Streak, Summary } from "@/lib/types";
 import { Voice } from "@/lib/voice";
 
 export interface Found { w: string; cells: { r: number; c: number }[] | null }
@@ -13,17 +13,15 @@ export interface Progress {
   found: Found[];
   quiz: Record<string, boolean>;
   quizChosen: Record<string, number | string>;
-  mega: Record<string, boolean>;
-  sundayChosen: Record<string, number | string>;
   spot: Record<string, { ok: boolean; w: string }>;
   submitted: Summary | false;
   res: Record<string, StoredResponse>;
   ivAnswer?: string;
 }
 
-const empty = (): Progress => ({ done: {}, points: {}, found: [], quiz: {}, quizChosen: {}, mega: {}, sundayChosen: {}, spot: {}, submitted: false, res: {} });
+const empty = (): Progress => ({ done: {}, points: {}, found: [], quiz: {}, quizChosen: {}, spot: {}, submitted: false, res: {} });
 
-function fromServer(st: StatePayload, megaLen: number): Progress {
+function fromServer(st: StatePayload): Progress {
   const out = empty();
   out.submitted = st.submitted || false;
   out.res = st.responses;
@@ -39,8 +37,6 @@ function fromServer(st: StatePayload, megaLen: number): Progress {
     for (const [qi, ok] of Object.entries(r.answer.right || {})) store[qi] = ok as boolean;
   };
   picks(R.quiz, out.quiz, out.quizChosen);
-  picks(R.sunday, out.mega, out.sundayChosen);
-  if (R.sunday && Object.keys(out.mega).length === megaLen) out.done.sunday = true;
   if (R.spot) for (const [qi, w] of Object.entries(R.spot.answer.picks || {})) out.spot[qi] = { ok: !!R.spot.answer.right?.[qi], w: w as string };
   if (R.marks) for (const [k, v] of Object.entries(R.marks.answer || {})) if (v) { out.done[k] = true; out.points[k] = st.max[k] || 1; }
   return out;
@@ -62,7 +58,6 @@ export interface Ctx {
   setSaveNote: (s: string | null) => void;
   streak: Streak | null;
   setStreak: (s: Streak) => void;
-  week: WeekDay[] | null;
   voice: Voice;
   checks: { key: string; label: string }[];
   total: number;
@@ -101,7 +96,7 @@ export function EditionProvider({ P, me, children }: { P: EditionPayload; me: Me
       if (!live) return;
       setS(s);
       if (s?.streak) setStreak(s.streak);
-      if (s && s.stored) setProg(fromServer(s, e.sunday?.mega_quiz.length || 0));
+      if (s && s.stored) setProg(fromServer(s));
       else {
         try { setProg({ ...empty(), ...JSON.parse(localStorage.getItem(KEY) || "{}") }); } catch { /* fresh start */ }
         setSaveNote(s ? "Sample edition: graded, but kept in this browser only (not counted for streaks)." : "Offline: answers are kept in this browser for now.");
@@ -109,7 +104,7 @@ export function EditionProvider({ P, me, children }: { P: EditionPayload; me: Me
       setReady(true);
     })();
     return () => { live = false; };
-  }, [e.date, KEY, e.sunday]);
+  }, [e.date, KEY]);
 
   const update = useCallback((fn: (p: Progress) => Progress) => {
     setProg((p) => {
@@ -144,7 +139,6 @@ export function EditionProvider({ P, me, children }: { P: EditionPayload; me: Me
 
   const checks = useMemo(() => {
     const out: { key: string; label: string }[] = [];
-    if (e.sunday) out.push({ key: "sunday", label: "Sunday mega-quiz" });
     out.push({ key: "word", label: "Word Wall sentence" });
     if (e.asked?.placement === "feature") out.push({ key: "asked", label: "Tumne poocha tha" });
     if (e.tech_word) out.push({ key: "tech", label: "Tech Word" });
@@ -161,7 +155,7 @@ export function EditionProvider({ P, me, children }: { P: EditionPayload; me: Me
 
   const value: Ctx = {
     P, me, server, ready, loadFailed, prog, update, setPoints, markDone, mark, sendAnswer, saveNote, setSaveNote,
-    streak, setStreak, week: S?.week ?? null, voice, checks, total, maxTotal,
+    streak, setStreak, voice, checks, total, maxTotal,
   };
   return <C.Provider value={value}>{children}</C.Provider>;
 }

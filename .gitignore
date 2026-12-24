@@ -20,10 +20,9 @@ site/
 *.key
 .env.tmp
 
-# generated editions draw on the personal word bank: keep out of git (samples stay)
+# generated editions draw on the personal word bank: keep out of git (the sample stays)
 backend/content/editions/*
 !backend/content/editions/2026-12-16.json
-!backend/content/editions/2026-12-20.json
 .next/
 next-env.d.ts
 *.tsbuildinfo

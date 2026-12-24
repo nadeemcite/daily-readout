@@ -232,18 +232,9 @@ class WeekDay(Strict):
     done: bool
 
 
-class Sunday(Strict):
-    cover_title: str
-    cover_blurb: str
-    mega_quiz: list[MCQ] = Field(min_length=3)
-    report: list[WeekDay] = Field(min_length=1, max_length=7)
-    teacher_note: str
-    cover_image: str | None = Field(default=None, pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{12}\.(webp|png|jpeg)$")
-
-
 class Edition(Strict):
     date: date
-    kind: Literal["regular", "lite", "sunday"] = "regular"
+    kind: Literal["regular", "lite"] = "regular"
     masthead: Masthead
     word_wall: WordWall
     # A "lite" edition (fallback when the model fails) may leave these out.
@@ -255,12 +246,9 @@ class Edition(Strict):
     flashback: Flashback
     asked: Asked | None = None
     curiosity: CuriosityInbox = CuriosityInbox()
-    sunday: Sunday | None = None
 
     @model_validator(mode="after")
-    def _sunday(self) -> "Edition":
-        if (self.kind == "sunday") != (self.sunday is not None):
-            raise ValueError("sunday block required iff kind == 'sunday'")
+    def _complete(self) -> "Edition":
         if self.kind != "lite":
             missing = [k for k in ("tech_word", "interview", "read_aloud", "comic") if getattr(self, k) is None]
             if missing:

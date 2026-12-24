@@ -1,6 +1,5 @@
 """Phase 1: JSON API for the Next.js frontend."""
 
-import json
 
 from fastapi.testclient import TestClient
 
@@ -57,23 +56,3 @@ def test_api_needs_sign_in(monkeypatch, tmp_path):
     assert anon.get(f"/api/editions/{SAMPLE_DAY}").status_code == 401
     assert anon.get("/api/editions").status_code == 401
     assert anon.get(f"/media/{SAMPLE_DAY}/clip-0123456789ab.mp3").status_code == 302
-
-
-def test_docker_mode_serves_assets_without_legacy_site(monkeypatch):
-    """READOUT_LEGACY_SITE=0 (Docker, read-only image): no site/ folder, but the sign-in page CSS still loads."""
-    import importlib
-
-    from fastapi.testclient import TestClient
-
-    import readout.app as app_mod
-
-    monkeypatch.setenv("READOUT_LEGACY_SITE", "0")
-    try:
-        mod = importlib.reload(app_mod)
-        c = TestClient(mod.app)
-        assert c.get("/assets/css/fonts.css").status_code == 200
-        assert c.get("/healthz").status_code == 200
-        assert not any(getattr(r, "name", "") == "site" for r in mod.app.routes)
-    finally:
-        monkeypatch.delenv("READOUT_LEGACY_SITE")
-        importlib.reload(app_mod)

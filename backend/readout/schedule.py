@@ -72,9 +72,3 @@ def next_runs(after_utc: datetime, n: int = 3, cfg: dict[str, Any] | None = None
         d += timedelta(days=1)
     return out
 
-
-def due_utc(day: date, hhmm: str, *, next_day: bool, cfg: dict[str, Any] | None = None) -> datetime:
-    """A local wall-clock time on day (or the day after) as UTC, using the zone of that calendar date."""
-    cfg = cfg or load_config()
-    d = day + timedelta(days=1) if next_day else day
-    return datetime.combine(d, _hm(hhmm), tzinfo=local_tz(d, cfg)).astimezone(timezone.utc)

@@ -45,6 +45,6 @@ export function DoneButton({ section, children }: { section: string; children: R
 }
 
 export function Svg({ html, className }: { html: string | undefined; className?: string }) {
-  // Fixed, trusted SVG art generated from backend/templates/partials (art.generated.ts). Never user text.
+  // Fixed, trusted SVG art generated from backend/templates/partials (art.ts). Never user text.
   return <span className={className} style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: html || "" }} />;
 }

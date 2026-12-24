@@ -30,8 +30,8 @@ def _edition_token(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _automation_state(tmp_path, monkeypatch):
-    """P5: alerts, status, arm switch, locks and Todoist ids go to a temp dir (never the real data/)."""
-    from readout import alerts, todoist
+    """P5: alerts, status, arm switch and locks go to a temp dir (never the real data/)."""
+    from readout import alerts
 
     d = tmp_path / "automation"
     d.mkdir()
@@ -39,7 +39,6 @@ def _automation_state(tmp_path, monkeypatch):
     monkeypatch.setattr(alerts, "STATUS", d / "status.json")
     monkeypatch.setattr(alerts, "ARM", d / "automation.json")
     monkeypatch.setattr(alerts, "LOCK", d / "automation.lock")
-    monkeypatch.setattr(todoist, "STATE", d / "todoist.json")
     yield
 
 

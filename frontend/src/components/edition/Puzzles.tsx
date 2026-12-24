@@ -1,5 +1,5 @@
 "use client";
-// Puzzle Page (word search, quick quiz, spot the wrong word) and the Sunday mega-quiz.
+// Puzzle Page (word search, quick quiz, spot the wrong word).
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Question } from "@/lib/types";
 import { useEd } from "./context";
@@ -121,24 +121,23 @@ function WordSearch() {
   );
 }
 
-/** One quiz (main or Sunday mega). First answer to each question counts. */
-export function Quiz({ qs, kind, onAll }: { qs: Question[]; kind: "quiz" | "sunday"; onAll?: () => void }) {
+/** First answer to each question counts. */
+export function Quiz({ qs, onAll }: { qs: Question[]; onAll?: () => void }) {
   const { prog, update, setPoints, sendAnswer, ready } = useEd();
-  const store = kind === "quiz" ? prog.quiz : prog.mega;
-  const chosen = kind === "quiz" ? prog.quizChosen : prog.sundayChosen;
+  const store = prog.quiz, chosen = prog.quizChosen;
   const [blanks, setBlanks] = useState<Record<number, string>>({});
 
   function record(qi: number, ok: boolean, pick: number | string) {
     if (!ready || qi in store) return;
     const ns = { ...store, [qi]: ok }, nc = { ...chosen, [qi]: pick };
-    update((p) => (kind === "quiz" ? { ...p, quiz: ns, quizChosen: nc } : { ...p, mega: ns, sundayChosen: nc }));
-    setPoints(kind, Object.values(ns).filter(Boolean).length);
-    void sendAnswer(kind, { answers: { [qi]: pick } });
+    update((p) => ({ ...p, quiz: ns, quizChosen: nc }));
+    setPoints("quiz", Object.values(ns).filter(Boolean).length);
+    void sendAnswer("quiz", { answers: { [qi]: pick } });
     if (Object.keys(ns).length === qs.length) onAll?.();
   }
 
   return (
-    <ol className="quiz" data-quiz={kind === "quiz" ? "main" : "mega"}>
+    <ol className="quiz" data-quiz="main">
       {qs.map((q, qi) => {
         const done = qi in store, ok = store[qi], pick = chosen[qi];
         const why = done ? `${ok ? "✅ Correct! " : `❌ Answer: ${q.type === "blank" ? q.answer : q.options[q.answer]}. `}${q.why}` : null;
@@ -228,58 +227,9 @@ export function Puzzles() {
         <div className="side">
           <div className="quiz-box">
             <h3>Quick Quiz <small id="quiz-count">{Object.keys(prog.quiz).length}/{pz.quiz.length}</small></h3>
-            <Quiz qs={pz.quiz} kind="quiz" />
+            <Quiz qs={pz.quiz} />
           </div>
           <Spot />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function Sunday() {
-  const { P, week, markDone } = useEd();
-  const s = P.edition.sunday;
-  if (!s) return null;
-  return (
-    <section className="card c-sunday span-12" id="sunday" data-section="sunday">
-      <div className="sunday-cover">
-        {P.media.cover ? (
-          <div className="cover-art cover-img">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={P.media.cover} alt="Sunday cover illustration" width={1024} height={1024} decoding="async" />
-          </div>
-        ) : (
-          <div className="cover-art" aria-hidden="true">
-            <span className="sun" /><span className="ray r1" /><span className="ray r2" /><span className="ray r3" />
-            <span className="cloud c1" /><span className="cloud c2" /><span className="hill h1" /><span className="hill h2" />
-          </div>
-        )}
-        <div className="cover-text">
-          <span className="label">🌞 Sunday Special</span>
-          <h2>{s.cover_title}</h2>
-          <p>{s.cover_blurb}</p>
-        </div>
-      </div>
-      <div className="sunday-grid">
-        <div className="report">
-          <h3>📒 Your report card</h3>
-          <table>
-            <thead><tr><th>Day</th><th>Word</th><th>Score</th></tr></thead>
-            <tbody>
-              {(week || []).map((d) => (
-                <tr key={d.day} className={d.done ? "done" : "missed"}>
-                  <td>{d.day}</td><td>{d.word}</td>
-                  <td><span className="bar" style={{ "--p": Math.round((100 * d.score) / (d.max || 1)) } as React.CSSProperties}><i /></span> {Math.round(d.score)}/{Math.round(d.max)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="teacher">✍️ <i>{s.teacher_note}</i></p>
-        </div>
-        <div className="mega">
-          <h3>🏆 Mega-quiz</h3>
-          <Quiz qs={s.mega_quiz} kind="sunday" onAll={() => markDone("sunday")} />
         </div>
       </div>
     </section>

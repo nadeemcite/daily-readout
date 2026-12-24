@@ -1,4 +1,4 @@
-# Readout API (FastAPI). Serves JSON + media only; the nightly edition job (Phonon audio, git commits)
+# Readout API (FastAPI). Serves JSON + media only; the nightly edition job (Phonon audio)
 # runs on the host from backend/.venv, so this image needs neither ptts nor ffmpeg.
 FROM python:3.14-slim-bookworm AS build
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
@@ -16,7 +16,6 @@ COPY --from=build /app/.venv /app/.venv
 COPY readout ./readout
 COPY config.yaml topics.yaml ./
 COPY content ./content
-COPY templates ./templates
 COPY static ./static
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER 1001:1001

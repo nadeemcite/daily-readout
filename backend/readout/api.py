@@ -2,7 +2,7 @@
 
   GET /api/editions              newest first: date, kind, edition number, headline, word, tech term
   GET /api/editions/{date}       everything a page needs to render one edition (no hidden answers)
-  GET /media/{date}/{file}       Phonon audio (story track, word clips) and the Sunday cover
+  GET /media/{date}/{file}       Phonon audio (story track, word clips)
 
 Answers, grading and scoring stay on the existing /api/state, /api/response, /api/grade, /api/read,
 /api/submit, /api/speak and /api/wish routes (app.py). Everything here needs a signed-in session
@@ -23,7 +23,7 @@ from . import tts
 from .schema import Edition
 
 router = APIRouter()
-MEDIA_NAME = re.compile(r"^(read-[0-9a-f]{10}|clip-[0-9a-f]{12})\.mp3$|^cover\.(webp|png|jpeg)$")
+MEDIA_NAME = re.compile(r"^(read-[0-9a-f]{10}|clip-[0-9a-f]{12})\.mp3$")
 
 
 def _store():
@@ -76,8 +76,6 @@ def edition_payload(ed: Edition, stored: bool) -> dict[str, Any]:
         d["interview"].pop("demo_grade", None)
     for k in ("streak", "best_streak", "yesterday"):  # the owner's numbers: each user gets theirs from /api/state
         d["masthead"].pop(k, None)
-    if "sunday" in d:
-        d["sunday"].pop("report", None)  # per-user report card: /api/state "week"
     if "read_aloud" in d:
         d["read_aloud"].pop("demo_stumbles", None)
         d["read_aloud"].pop("speak", None)
@@ -87,19 +85,13 @@ def edition_payload(ed: Edition, stored: bool) -> dict[str, Any]:
     ra = read_audio(ed)
     if ra:
         ra = {**ra, "src": media_url(ed.date, ra["src"])}
-    cover = None
-    if ed.sunday and ed.sunday.cover_image:
-        from .sunday import cover_file
-
-        if (src := cover_file(ed)) is not None:
-            cover = media_url(ed.date, f"cover{src.suffix}")
     return {
         "edition": d,
         "stored": stored,
         "max": max_points(ed),
         "grid": grid,
         "words": [p.word for p in placed],
-        "media": {"read": ra, "clips": {k: media_url(ed.date, n) for k, n in voice["clips"].items()}, "cover": cover},
+        "media": {"read": ra, "clips": {k: media_url(ed.date, n) for k, n in voice["clips"].items()}},
         "say": voice["say"],
         "gloss": voice["gloss"],
     }
@@ -109,7 +101,7 @@ def _card(c: dict[str, Any], stored: bool) -> dict[str, Any]:
     """What an archive card shows."""
     return {"date": str(c["date"])[:10], "kind": c.get("kind", "regular"), "no": c["masthead"]["edition_no"],
             "headline": c["masthead"]["headline"], "word": (c.get("word_wall") or {}).get("word", ""),
-            "term": (c.get("tech_word") or {}).get("term", ""), "sunday": bool(c.get("sunday")), "stored": stored}
+            "term": (c.get("tech_word") or {}).get("term", ""), "stored": stored}
 
 
 @router.get("/api/editions")
@@ -149,16 +141,8 @@ async def media(day: str, name: str) -> FileResponse:
     d = _parse_day(day)
     if not MEDIA_NAME.match(name):
         raise HTTPException(404)
-    if name.startswith("cover."):
-        ed, _ = await run_in_threadpool(load_edition_for, d)
-        from .sunday import cover_file
-
-        path = cover_file(ed)
-        if path is None or path.suffix != "." + name.split(".")[1]:
-            raise HTTPException(404)
-    else:
-        path = tts.AUDIO_DIR / d.isoformat() / name
-        if not path.is_file():
-            raise HTTPException(404)
+    path = tts.AUDIO_DIR / d.isoformat() / name
+    if not path.is_file():
+        raise HTTPException(404)
     return FileResponse(path, headers={"Cache-Control": "private, max-age=31536000, immutable"})
 

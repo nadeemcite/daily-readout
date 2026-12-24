@@ -1,4 +1,6 @@
-# Daily Readout ("Daily Reader") — Plan
+# Daily Reader: original plan (P0-P6)
+
+> History only. Parts of this no longer exist: git commits of editions, Todoist, the Sunday special and the static HTML site.
 
 ## Goal
 Every day Nadeem gets one colorful, interactive, kids-newspaper-style HTML edition that is fun enough to actually read.

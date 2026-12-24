@@ -1,18 +1,17 @@
-"""FastAPI app: the static site behind Sign in with Google, plus the API.
+"""FastAPI app: the JSON API and Sign in with Google (the pages are the Next.js app in frontend/).
 
   GET  /api/state     stored answers, grades, submit result, live streak (hydrates the page)
   POST /api/response  one section's answer -> validated, scored/graded, upserted (one per edition item)
   POST /api/grade     re-grade a stored text answer (after a rules fallback)
   POST /api/read      Read-Aloud recording (raw audio body) -> speech-to-text -> stumbled words
   POST /api/speak     text with no pre-built clip -> Phonon MP3 from the local audio server
-  POST /api/submit    "I'm done": total score, streak, badges, spaced repetition, commit-3 hook
+  POST /api/submit    "I'm done": total score, streak, badges, spaced repetition
   POST /api/wish      Curiosity Inbox (P2)
 Everything except /healthz, /assets/, /login and /auth/* needs a Google sign-in (auth.py)."""
 
 from __future__ import annotations
 
 import json
-import os
 from datetime import date
 from urllib.parse import urlencode, urlsplit
 import threading
@@ -26,11 +25,8 @@ from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
 from . import ROOT, auth
-from .config import load_config
 
-SITE = ROOT / load_config()["site"]["out_dir"]
-
-app = FastAPI(title="Daily Readout", docs_url=None, redoc_url=None)
+app = FastAPI(title="Daily Reader", docs_url=None, redoc_url=None)
 
 
 @app.middleware("http")
@@ -260,20 +256,7 @@ def _state(c: Any) -> dict[str, Any]:
         "responses": {k: _public_resp(k, v, c.ed) for k, v in got.items() if k != "submit"},
         "submitted": (got.get("submit") or {}).get("answer"),
         "streak": scoring.streak_now(c.st, c.ed.date, c.user_id),
-        "week": _week(c),
     }
-
-
-def _week(c: Any) -> list[dict[str, Any]] | None:
-    """This user's own Sunday report card (the edition's stored report is the owner's)."""
-    if c.ed.sunday is None:
-        return None
-    if c.st is None or c.edition_id is None:
-        return [d.model_dump(mode="json") for d in c.ed.sunday.report]
-    from .sunday import week
-
-    return [{"day": w["day"], "word": w["word"], "score": w["score"], "max": w["max"], "done": w["done"]}
-            for w in week(c.st, c.ed.date, c.user_id)]
 
 
 def _grade_text(c: Any, key: str, text: str, request_ip: str) -> dict[str, Any]:
@@ -343,7 +326,7 @@ async def api_response(request: Request) -> JSONResponse:
     if set(data) - {"date", "key", "answer"}:
         raise ApiError("unexpected fields")
     day, key, answer = _date(data.get("date")), str(data.get("key") or ""), data.get("answer")
-    if key not in (*TEXT_KEYS, "ws", "quiz", "spot", "sunday", "marks"):
+    if key not in (*TEXT_KEYS, "ws", "quiz", "spot", "marks"):
         raise ApiError("unknown key")
     if not isinstance(answer, dict):
         raise ApiError("answer must be an object")
@@ -668,12 +651,5 @@ from .api import router as api_router  # noqa: E402 - JSON API for the Next.js f
 
 app.include_router(api_router)
 
-# Legacy: the pre-rendered static site. In Docker the Next.js app serves the pages instead and the image is
-# read-only, so the mount is skipped there (READOUT_LEGACY_SITE=0).
-if os.environ.get("READOUT_LEGACY_SITE", "1") != "0":
-    SITE.mkdir(parents=True, exist_ok=True)
-    app.mount("/", StaticFiles(directory=SITE, html=True), name="site")
-else:  # the sign-in page's CSS and fonts
-    from . import ROOT
-
-    app.mount("/assets", StaticFiles(directory=ROOT / "static"), name="assets")
+# The sign-in page's CSS and fonts.
+app.mount("/assets", StaticFiles(directory=ROOT / "static"), name="assets")

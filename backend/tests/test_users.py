@@ -47,9 +47,7 @@ def test_answers_are_private_per_user(env):  # noqa: F811
     assert st.val("SELECT COUNT(*) FROM responses WHERE user_id IS NULL") == 0
 
 
-def test_streaks_per_user_and_owner_only_side_effects(env, monkeypatch):  # noqa: F811
-    hooked = []
-    monkeypatch.setattr(scoring, "commit3_hook", lambda s: hooked.append(s))
+def test_streaks_per_user_and_owner_only_side_effects(env):  # noqa: F811
     st = env.st
     reviews = st.val("SELECT COUNT(*) FROM word_reviews")
     a = as_user(A)
@@ -57,12 +55,11 @@ def test_streaks_per_user_and_owner_only_side_effects(env, monkeypatch):  # noqa
     s = a.post("/api/submit", json={"date": DAY.isoformat()}).json()["summary"]
     assert s["streak"] == 1 and "words" not in s
     assert st.val("SELECT COUNT(*) FROM word_reviews") == reviews   # owner's Lafzi bank untouched
-    assert hooked == []                                              # no public score commit for A
     assert state(a)["streak"]["current"] == 1
     assert state(as_user(B))["streak"]["current"] == 0               # B has no streak
     assert state(env)["streak"]["current"] == 0                      # owner neither
     s = env.post("/api/submit", json={"date": DAY.isoformat()}).json()["summary"]  # owner submits
-    assert s["streak"] == 1 and len(hooked) == 1
+    assert s["streak"] == 1
     assert st.val("SELECT COUNT(*) FROM streaks WHERE day = ?", (DAY.isoformat(),)) == 2
 
 

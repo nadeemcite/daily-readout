@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import re
 import time
-from datetime import date
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -13,7 +12,7 @@ from conftest import TEST_CLIENT_ID, TEST_CLIENT_SECRET
 from fastapi.testclient import TestClient
 
 from readout import app as appmod
-from readout import auth, todoist
+from readout import auth
 
 ME = "nadeem.sajjad.1991@gmail.com"
 CALLBACK = "https://read.devnadeem.com/auth/google/callback"
@@ -275,26 +274,6 @@ def test_public_paths_stay_public(client):
     assert client.get("/assets/css/fonts.css").status_code == 200
     for p in ("/favicon.ico", "/robots.txt"):
         assert client.get(p).status_code in (200, 404)  # never a login redirect
-
-
-# ---------------------------------------------------------------- Todoist
-def test_todoist_link_has_no_token():
-    day = date(2026, 12, 18)
-    assert todoist.settings()["link_with_token"] is False
-    dry = todoist.ensure_task(day, dry_run=True)
-    assert dry["payload"]["description"] == "https://read.devnadeem.com/e/2026-12-18/"
-    assert "?t=" not in json.dumps(dry)
-
-
-def test_old_token_tasks_still_detected_as_duplicates():
-    from test_p5 import FakeTodoist
-
-    old = {"id": "77", "labels": ["reading"],
-           "description": "https://read.devnadeem.com/e/2026-12-18/?t=old-token-not-real"}
-    fake = FakeTodoist(existing=[old])
-    r = todoist.ensure_task(date(2026, 12, 18), transport=fake)
-    assert r["action"] == "exists" and r["task_id"] == "77"
-    assert not [c for c in fake.calls if c[:2] == ("POST", "/tasks")]
 
 
 def test_no_secret_in_rendered_pages():

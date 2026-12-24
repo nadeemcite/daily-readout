@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Reader backup timer: every day at 18:00 UTC, after the nightly job
+
+[Timer]
+OnCalendar=*-*-* 18:00:00 UTC
+Persistent=true
+Unit=readout-backup.service
+
+[Install]
+WantedBy=timers.target

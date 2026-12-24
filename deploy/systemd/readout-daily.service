@@ -1,11 +1,10 @@
 [Unit]
-Description=Daily Readout: 21:00 local edition job (gate + generate + render + commits + Todoist)
+Description=Daily Reader: 21:00 local edition job (generate + publish + audio)
 After=network-online.target
 
 [Service]
 Type=oneshot
-# Runs on the host (not in Docker): it needs the Phonon model cache, the git checkout + pre-push hook and
-# the gcloud login. The served API container reads the same backend/data folder.
+# Runs on the host (not in Docker): it needs the Phonon model cache and the gcloud login. The served API container reads the same backend/data folder.
 WorkingDirectory=%h/projects/readout/backend
 ExecStart=%h/projects/readout/backend/.venv/bin/python -m readout daily
 Environment=PYTHONUNBUFFERED=1

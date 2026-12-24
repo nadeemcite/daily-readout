@@ -35,10 +35,10 @@ def test_postgres_rendering_has_no_placeholders():
 
 
 def test_secret_env_first_and_masked(monkeypatch):
-    monkeypatch.setenv("READOUT_TODOIST_TOKEN", "s3cr3t-value")
-    v = secrets.get_secret("todoist_token", use_gsm=False)
+    monkeypatch.setenv("READOUT_OLLAMA_API_KEY", "s3cr3t-value")
+    v = secrets.get_secret("ollama_api_key", use_gsm=False)
     assert v == "s3cr3t-value" and "s3cr3t" not in repr(v)
-    assert secrets.status()["todoist_token"] == "env"
+    assert secrets.status()["ollama_api_key"] == "env"
 
 
 def test_secret_missing_message_has_no_value(monkeypatch):

@@ -2,8 +2,7 @@
 # Pull Readout secrets from Google Secret Manager, build the Postgres URL, store it as
 # secret readout_db_url, and write a chmod-600 .env (gitignored).
 #
-# - Reads: digital_ocean_db_host/port/username/password, digital-ocean-cred (DB CA cert),
-#          todist_api_key (sic).
+# - Reads: digital_ocean_db_host/port/username/password, digital-ocean-cred (DB CA cert).
 # - Never prints, echoes or logs a secret value or the URL (only secret NAMES and OK/FAILED).
 # - CA certificate goes to a chmod-600 file OUTSIDE the repo.
 # - Keeps any other keys already in .env.
@@ -44,7 +43,6 @@ fetch digital_ocean_db_port     S_DB_PORT
 fetch digital_ocean_db_username S_DB_USER
 fetch digital_ocean_db_password S_DB_PASSWORD
 fetch digital-ocean-cred        S_DB_CA
-fetch todist_api_key            S_TODOIST
 
 case "$S_DB_CA" in
   "-----BEGIN CERTIFICATE-----"*) ;;
@@ -84,7 +82,7 @@ if [ "$STORE" = 1 ]; then
   fi
 fi
 
-export R_DB_URL="$DB_URL" S_TODOIST R_ENV_FILE="$ENV_FILE" R_GCP_PROJECT="$GCP_PROJECT"
+export R_DB_URL="$DB_URL" R_ENV_FILE="$ENV_FILE" R_GCP_PROJECT="$GCP_PROJECT"
 python3 -I - <<'PY' || fail "write .env: FAILED"
 import os, stat
 from pathlib import Path
@@ -93,7 +91,6 @@ path = Path(os.environ["R_ENV_FILE"])
 managed = {
     "READOUT_GCP_PROJECT": os.environ["R_GCP_PROJECT"],
     "READOUT_DB_URL": os.environ["R_DB_URL"],
-    "READOUT_TODOIST_TOKEN": os.environ["S_TODOIST"],
 }
 
 def quote(v: str) -> str:

@@ -44,7 +44,7 @@ def now() -> datetime:
 
 def scrub(text: str) -> str:
     out = str(text)
-    for k in ("READOUT_EDITION_TOKEN", "READOUT_TODOIST_TOKEN", "READOUT_OPENAI_API_KEY", "READOUT_GITHUB_TOKEN"):
+    for k in ("READOUT_EDITION_TOKEN", "READOUT_OPENAI_API_KEY"):
         v = os.environ.get(k)
         if v and len(v) >= 6:
             out = out.replace(v, "***")
@@ -63,7 +63,7 @@ def _write_atomic(path: Path, text: str) -> None:
 
 @contextmanager
 def locked(path: Path | None = None) -> Iterator[None]:
-    """Process-wide lock (daily job, commit-3 thread and CLI never touch git/state at the same time)."""
+    """Process-wide lock (the daily job and the CLI never touch state at the same time)."""
     p = path or LOCK
     p.parent.mkdir(parents=True, exist_ok=True)
     with open(p, "a+") as fh:

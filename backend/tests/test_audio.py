@@ -5,14 +5,13 @@ import json
 import re
 import urllib.error
 from datetime import date as date_
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from readout import ROOT, audio_server, tts
 from readout import app as appmod
-from readout.render import CONTENT_DIR, _env, build_context, load_edition
+from readout.render import CONTENT_DIR, load_edition, voice_data
 
 from conftest import AUTH
 
@@ -20,23 +19,16 @@ SAMPLE = sorted(CONTENT_DIR.glob("*.json"))[0]
 
 
 def test_no_browser_voice_anywhere():
-    for p in [*(ROOT / "static").rglob("*.js"), *(ROOT / "templates").rglob("*.j2")]:
-        if p.name == "tech3d.js":  # bundled three.js, no speech
-            continue
+    files = [p for p in (ROOT.parent / "frontend" / "src").rglob("*") if p.suffix in (".ts", ".tsx", ".js")]
+    assert files
+    for p in files:
         src = p.read_text(encoding="utf-8")
         assert "speechSynthesis" not in src and "SpeechSynthesisUtterance" not in src, p
 
 
 def test_every_speak_button_has_phonon_text():
-    ed = load_edition(SAMPLE)
-    ctx = build_context(ed)
-    client = json.loads(ctx["client_json"])
-    html = _env().get_template("edition.html.j2").render(**ctx)
-    keys = set(re.findall(r'data-clip="([^"]+)"', html))
-    assert keys == {"word", "wordSlow", "story", "ex0", "ex1"}
-    assert len(re.findall(r'class="[^"]*btn-speak', html)) == len(re.findall(r'data-clip="', html))
-    assert keys <= set(client["say"])  # with no clip built, the page can still ask the audio server
-    assert "data-say=" not in html and "data-rate=" not in html
+    # with no clip built, the page can still ask the audio server
+    assert {"word", "wordSlow", "story", "ex0", "ex1"} <= set(voice_data(load_edition(SAMPLE))["say"])
 
 
 def test_clip_names_are_content_hashes():
@@ -133,14 +125,9 @@ def test_word_keys():
 
 def test_every_story_word_has_a_phonon_clip_key():
     ed = load_edition(SAMPLE)
-    ctx = build_context(ed)
-    client = json.loads(ctx["client_json"])
-    html = _env().get_template("edition.html.j2").render(**ctx)
-    story = html.split('id="story"', 1)[1].split("</div>", 1)[0]
-    keys = set(re.findall(r'data-w="([^"]*)"', story))
-    lettered = {k for k in keys if any(c.isalpha() for c in k)}
-    assert lettered and all(f"w:{k}" in client["say"] for k in lettered)
-    assert client["say"]["w:" + next(iter(lettered))].endswith(".")
+    say = voice_data(ed)["say"]
+    words = story_words(ed.read_aloud.text)
+    assert words and all(say[f"w:{k}"].endswith(".") for k in words)
 
 
 def _gloss_transport(calls, drop=0):
@@ -185,16 +172,9 @@ def test_glossary_make_and_backfill(tmp_path, monkeypatch):
     assert n == len(story_words(ed.read_aloud.text)) and new.read_aloud.glossary
     assert "glossary" in json.loads((content / SAMPLE.name).read_text())["read_aloud"]
     assert "read_aloud" not in json.loads((content / "2026-12-20.json").read_text())
-    client = json.loads(build_context(new)["client_json"])
-    k = next(iter(client["gloss"]))
-    assert client["gloss"][k]["meaning"] == f"meaning of {k}"
-
-
-def test_tooltip_is_click_only():
-    js = (ROOT / "static" / "js" / "edition.js").read_text(encoding="utf-8")
-    block = js.split("tap a word -> hear it", 1)[1].split("Comic: panels", 1)[0]
-    assert 'story.addEventListener("click"' in block and "playClip(`w:${key}`" in block
-    assert "mouseover" not in block and "mouseenter" not in block and "pointerenter" not in block
+    gloss = voice_data(new)["gloss"]
+    k = next(iter(gloss))
+    assert gloss[k]["meaning"] == f"meaning of {k}"
 
 
 # ---------------------------------------------------------------- ElevenLabs Scribe: verbatim STT + fluency

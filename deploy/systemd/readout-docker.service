@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily Readout Docker stack (Caddy gateway on 127.0.0.1:8410 -> Next.js web + FastAPI api)
+Description=Daily Reader Docker stack (Caddy gateway on 127.0.0.1:8410 -> Next.js web + FastAPI api)
 After=network-online.target
 Wants=network-online.target
 # Rollback: systemctl --user disable --now readout-docker && systemctl --user enable --now readout (old app)

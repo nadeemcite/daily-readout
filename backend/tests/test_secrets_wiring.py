@@ -12,7 +12,6 @@ FAKE_VALUES = {
     "digital_ocean_db_username": "fakeuser",
     "digital_ocean_db_password": "p@ss/w:rd#SENTINEL",
     "digital-ocean-cred": "-----BEGIN CERTIFICATE-----\nFAKECA\n-----END CERTIFICATE-----",
-    "todist_api_key": "TODOIST_SENTINEL",
 }
 
 
@@ -53,7 +52,7 @@ def test_deploy_env_never_prints_values(tmp_path):
     envf = tmp_path / ".env"
     assert stat.S_IMODE(envf.stat().st_mode) == 0o600
     assert stat.S_IMODE((tmp_path / "ca" / "do-ca.crt").stat().st_mode) == 0o600
-    assert "READOUT_TODOIST_TOKEN='TODOIST_SENTINEL'" in envf.read_text()
+    assert "READOUT_DB_URL='postgresql://" in envf.read_text() and "TODOIST" not in envf.read_text()
 
 
 def test_sqlite_fallback_when_no_db_url(monkeypatch):
@@ -68,6 +67,5 @@ def test_redact_hides_credentials():
     assert "p@ss" not in msg and "p%40ss" not in msg
 
 
-def test_todoist_secret_name():
-    assert secrets.refs()["todoist_token"].gsm == "todist_api_key"
+def test_db_secret_name():
     assert secrets.refs()["db_url"].gsm == "readout_db_url"

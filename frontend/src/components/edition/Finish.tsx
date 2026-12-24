@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { api, reducedMotion } from "@/lib/api";
 import type { Summary } from "@/lib/types";
-import { BACKDROP, PIXEL, PROP, ZARA } from "./art.generated";
+import { BACKDROP, PIXEL, PROP, ZARA } from "./art";
 import { DoneButton, Highlight } from "./common";
 import { useEd } from "./context";
 
 const SFX_STAR = "M60 2 l10 16 20 -10 -2 20 26 2 -18 14 18 16 -26 2 4 18 -22 -10 -10 18 -10 -18 -22 10 4 -18 -26 -2 18 -16 -18 -14 26 -2 -2 -20 20 10z";
-const raw = (html: string | undefined) => ({ __html: html || "" }); // fixed SVG from art.generated.ts only
+const raw = (html: string | undefined) => ({ __html: html || "" }); // fixed SVG from art.ts only
 
 export function Comic() {
   const { P } = useEd();

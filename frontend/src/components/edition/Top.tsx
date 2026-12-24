@@ -33,7 +33,7 @@ export function Masthead() {
       <div className="mast-main">
         <div className="mast-title">
           <h1><span className="t1">Daily</span> <span className="t3">Reader</span></h1>
-          <p className="mast-sub">The Daily Readout · {e.masthead.tagline}</p>
+          <p className="mast-sub">{e.masthead.tagline}</p>
         </div>
         <div className="mast-stats">
           <div className="stat stat-flame" title="Current streak">
@@ -61,7 +61,6 @@ export function SecNav() {
   const { P, prog, checks, me } = useEd();
   const e = P.edition;
   const links: [string, string][] = [];
-  if (e.sunday) links.push(["sunday", "🌞 Sunday"]);
   links.push(["word", "🔤 Word"]);
   if (e.asked?.placement === "feature") links.push(["asked", "🙋 Asked"]);
   if (e.tech_word) links.push(["tech", "🤖 Tech"]);

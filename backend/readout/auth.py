@@ -328,7 +328,7 @@ border-radius:14px;box-shadow:3px 3px 0 var(--ink)}}.btn:hover{{transform:transl
 .btn svg{{width:20px;height:20px;background:#fff;border-radius:50%;padding:2px}}
 .small{{font-size:.9rem}}.small a{{color:var(--ink)}}.err{{color:#b3261e}}.stamp{{font-size:2.4rem}}
 </style></head><body><main>
-<p class="mast">Daily Reader</p><hr class="rule"><p class="date">The Daily Readout · {tagline}</p>
+<p class="mast">Daily Reader</p><hr class="rule"><p class="date">{tagline}</p>
 {body}
 </main></body></html>"""
 

@@ -9,7 +9,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from readout import auth, generator, llm, papers, picker, render, wordbank
+from readout import ROOT, auth, generator, llm, papers, picker, wordbank
 from readout.puzzles import PuzzleWord, build_puzzle, uses_word
 from readout.store import Store
 
@@ -326,7 +326,7 @@ def test_generate_trims_overlong_lists_without_a_retry(st):
     assert r.edition.tech_word.facts == ["a", "b", "c"] and r.edition.word_wall.opposites == ["a", "b", "c"]
 
 
-def test_generate_falls_back_to_lite_and_keeps_wish(st, tmp_path):
+def test_generate_falls_back_to_lite_and_keeps_wish(st):
     wordbank.import_bank(st, BANK, LOG)
     wid = _wish(st, "Why do cats purr?", "2026-12-10 03:00:00")
     fake = Fake(bad=99)
@@ -335,8 +335,7 @@ def test_generate_falls_back_to_lite_and_keeps_wish(st, tmp_path):
     assert ed.kind == "lite" and r.model is None and len(fake.calls) == 3  # first try + two retries
     assert ed.tech_word is None and ed.read_aloud is None and ed.comic is None
     assert ed.curiosity.queued == 1 and st.val("SELECT status FROM wishes WHERE id = ?", (wid,)) == "queued"
-    html = render.render_edition(ed, tmp_path).read_text()
-    assert 'id="tech"' not in html and 'id="puzzles"' in html and 'id="flashback"' in html
+    assert ed.puzzle.quiz and ed.flashback
 
 
 def test_generate_new_word_when_nothing_due(st):
@@ -348,15 +347,6 @@ def test_generate_new_word_when_nothing_due(st):
     assert r.edition.word_wall.word == "gossamer" and r.edition.word_wall.source == "new"
     row = st.one("SELECT source, due_date FROM words WHERE word = 'gossamer'")
     assert row["source"] == "new" and str(row["due_date"]) == "2026-12-19"
-
-
-def test_generated_edition_renders(st, tmp_path):
-    wordbank.import_bank(st, BANK, LOG)
-    r = generator.generate(date(2026, 12, 18), store=st, transport=Fake())
-    html = render.render_edition(r.edition, tmp_path).read_text()
-    for sec in ("word", "tech", "interview", "read", "puzzles", "comic", "flashback", "asked" if r.edition.asked else "wish"):
-        assert f'id="{sec}"' in html
-    assert 'id="steps"' in html and "googleapis" not in html and "gstatic" not in html
 
 
 # ---------------------------------------------------------------- API + auth
@@ -419,11 +409,10 @@ def test_auth_plumbing(monkeypatch):
 
 
 # ---------------------------------------------------------------- fonts
-def test_fonts_self_hosted(tmp_path):
+def test_fonts_self_hosted():
     from pathlib import Path
 
-    for f in Path(render.TEMPLATES).glob("*.j2"):
-        assert "googleapis" not in f.read_text() and "gstatic" not in f.read_text()
-    css = (render.STATIC / "css" / "fonts.css").read_text()
+    static = Path(ROOT) / "static"
+    css = (static / "css" / "fonts.css").read_text()
     for url in re.findall(r"url\(([^)]+)\)", css):
-        assert not url.startswith("http") and (render.STATIC / "css" / url).resolve().is_file()
+        assert not url.startswith("http") and (static / "css" / url).resolve().is_file()

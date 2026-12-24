@@ -1,4 +1,4 @@
-# Readout stack: Caddy gateway (127.0.0.1:8410, the Cloudflare Tunnel target) -> Next.js web + FastAPI api.
+# Daily Reader stack: Caddy gateway (127.0.0.1:8410, the Cloudflare Tunnel target) -> Next.js web + FastAPI api.
 # Host networking, loopback binds only: the containers reach the local Phonon audio server (:8430) and
 # nothing listens on a public interface. Secrets come from a tmpfs env file written by
 # deploy/docker/secrets-env.sh (never on disk, never in the image).
@@ -23,7 +23,6 @@ services:
     environment:
       PORT: ${BACKEND_PORT:-8441}
       READOUT_AUDIO_SERVER_URL: http://127.0.0.1:8430
-      READOUT_LEGACY_SITE: "0"
     volumes:
       - ${READOUT_DATA_DIR:-./backend/data}:/app/data
       - ${READOUT_DB_CA:-/home/ubuntu/.config/readout/do-ca.crt}:/home/ubuntu/.config/readout/do-ca.crt:ro

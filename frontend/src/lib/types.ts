@@ -24,7 +24,7 @@ export interface Panel {
 
 export interface Edition {
   date: string;
-  kind: "regular" | "lite" | "sunday";
+  kind: "regular" | "lite";
   masthead: { edition_no: number; tagline: string; forecast: string; headline: string };
   word_wall: {
     word: string; part_of_speech: string; ipa: string; say_it: string; meaning: string; hinglish_hint: string;
@@ -42,7 +42,6 @@ export interface Edition {
   flashback: { series_no: number; paper: string; authors: string; year: number; paragraph: string; link: string; fun_fact: string };
   asked?: { wish: string; placement: "feature" | "tech_word" | "story"; title?: string; paragraphs: string[]; fun_fact?: string };
   curiosity: { queued: number };
-  sunday?: { cover_title: string; cover_blurb: string; mega_quiz: MCQ[]; teacher_note: string; cover_image?: string };
 }
 
 export interface ReadAudio { src: string; sentences: [number, number][]; sentenceOf: number[]; weights: number[]; broken?: boolean }
@@ -54,7 +53,7 @@ export interface EditionPayload {
   max: Record<string, number>;
   grid: string[][];
   words: string[];
-  media: { read: ReadAudio | null; clips: Record<string, string>; cover: string | null };
+  media: { read: ReadAudio | null; clips: Record<string, string> };
   say: Record<string, string>;
   gloss: Record<string, GlossEntry>;
 }
@@ -66,14 +65,12 @@ export interface StoredResponse {
 }
 
 export interface Streak { current: number | null; best: number | null; yesterday: { score: number; max: number } | null }
-export interface WeekDay { day: string; word: string; score: number; max: number; done: boolean }
 
 export interface StatePayload {
   ok: true; date: string; stored: boolean; max: Record<string, number>;
   responses: Record<string, StoredResponse>;
   submitted: Summary | null;
   streak: Streak;
-  week: WeekDay[] | null;
 }
 
 export interface Summary {
@@ -88,4 +85,4 @@ export interface MePayload {
   features: { wishes: boolean; word_bank: boolean };
 }
 
-export interface EditionListItem { date: string; kind: string; no: number; headline: string; word: string; term: string; sunday: boolean; stored: boolean }
+export interface EditionListItem { date: string; kind: string; no: number; headline: string; word: string; term: string; stored: boolean }

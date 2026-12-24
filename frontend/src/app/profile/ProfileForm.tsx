@@ -31,7 +31,7 @@ export default function ProfileForm({ me: initial }: { me: MePayload }) {
         <div className="mast-strip"><a href="/">← All editions</a><a href="/auth/logout">Sign out</a></div>
         <div className="mast-main"><div className="mast-title">
           <h1><span className="t1">Daily</span> <span className="t3">Reader</span></h1>
-          <p className="mast-sub">The Daily Readout · your profile</p>
+          <p className="mast-sub">Your profile</p>
         </div></div>
       </header>
       <main className="paper profile">

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, countWords } from "@/lib/api";
 import type { StoredResponse } from "@/lib/types";
-import { WORD_ART } from "./art.generated";
+import { WORD_ART } from "./art";
 import { DoneButton, Highlight, SpeakButton } from "./common";
 import { useEd } from "./context";
 

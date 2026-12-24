@@ -45,7 +45,6 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(llm, "LOG_FILE", tmp_path / "llm.jsonl")
     monkeypatch.setattr(generator, "CONTENT_DIR", tmp_path / "editions")
     monkeypatch.setattr(generator, "_token_hash", lambda: "h" * 64)
-    monkeypatch.setattr(scoring, "SUMMARY_DIR", tmp_path / "summaries")
     (tmp_path / "editions").mkdir()
     url = f"sqlite:///{tmp_path / 'r.sqlite3'}"
     st = Store.open(url)
@@ -82,7 +81,7 @@ def test_unauthenticated_is_sent_to_login():
     for path in ("/api/response", "/api/grade", "/api/submit", "/api/wish", "/api/read"):
         assert c.post(path, json={}).status_code == 401, path
     assert c.get("/healthz").status_code == 200
-    assert c.get("/assets/js/edition.js").status_code == 200
+    assert c.get("/assets/css/fonts.css").status_code == 200
     assert c.get("/assets/css/fonts.css").status_code == 200  # the login page's fonts load signed out
     assert c.get("/login").status_code == 200
 
@@ -99,7 +98,7 @@ def test_token_query_no_longer_logs_in():
 
 def test_script_header_token_still_works():
     c = TestClient(appmod.app, base_url="https://testserver")
-    assert c.get("/e/2026-12-16/", headers=AUTH).status_code == 200
+    assert c.get("/api/editions/2026-12-16", headers=AUTH).status_code == 200
     assert c.get("/api/state?date=2026-12-16", headers=AUTH).status_code == 200
 
 
@@ -123,7 +122,7 @@ def test_failed_script_tokens_rate_limited(monkeypatch):
     codes = [c.get("/api/state?date=2026-12-16", headers={**h, "X-Readout-Token": f"guess{i}"}).status_code
              for i in range(11)]
     assert codes == [401] * 10 + [429]
-    assert c.get("/e/2026-12-16/", headers={**AUTH, "cf-connecting-ip": "198.51.100.7"}).status_code == 200
+    assert c.get("/api/editions/2026-12-16", headers={**AUTH, "cf-connecting-ip": "198.51.100.7"}).status_code == 200
 
 
 def test_cross_site_post_refused():
@@ -177,13 +176,13 @@ def test_interview_one_shot_unlocks_model_answer(env):
     assert state["responses"]["interview"]["model_answer"] == ["a", "b", "c"]
 
 
-def test_model_answer_not_in_static_html(env, tmp_path):
-    from readout import render
+def test_model_answer_not_in_page_data(env):
+    from readout.api import edition_payload
 
     ed = scoring.load_ctx(env.st, DAY).ed
     ed.interview.model_answer[:] = ["SECRET-POINT-ONE", "SECRET-POINT-TWO"]
-    html = render.render_edition(ed, tmp_path).read_text()
-    assert "SECRET-POINT" not in html and 'id="iv-model-list"' in html
+    payload = json.dumps(edition_payload(ed, True))
+    assert "SECRET-POINT" not in payload and '"model_answer_count": 2' in payload
 
 
 def test_weak_interview_score_brings_topic_back(env):
@@ -368,9 +367,6 @@ def test_submit_scores_updates_streak_badges_and_sr(env, tmp_path):
     # masthead numbers for the next day
     state = env.get(f"/api/state?date={DAY}").json()
     assert state["streak"]["current"] == 3 and state["submitted"]["score"] == s2["score"]
-    # commit-3 hook: numbers only, never the raw answers
-    pub = (tmp_path / "summaries" / f"{DAY}.json").read_text()
-    assert '"score"' in pub and "club could not vote" not in pub and "Keys and values" not in pub
 
 
 def test_streak_resets_after_a_missed_day(env):
@@ -398,12 +394,6 @@ def test_badges_rules():
     assert b == ["🔎 Word Detective", "🧠 Quiz Whiz", "🎙️ Brave Reader", "🎤 Arena Star", "✍️ Word Smith",
                  "🏆 Gold Star", "🔥 7-day streak"]
     assert scoring.badges_for({}, mx, {}, 2, 10) == []
-
-
-def test_public_summary_has_numbers_only():
-    s = {"date": "2026-12-18", "score": 10, "max": 20, "pct": 50, "badges": [], "text": "my secret answer",
-         "transcript": "x", "feedback": "y"}
-    assert scoring.public_summary(s) == {"date": "2026-12-18", "score": 10, "max": 20, "pct": 50, "badges": []}
 
 
 def test_sample_edition_is_graded_but_not_stored(env):

@@ -3,8 +3,7 @@
 One stored answer per edition item (unique index on responses.item_id): every POST upserts it.
 Quiz / puzzle / spot answers are scored here in code from the edition content (never trusted from the
 client). Text answers are graded in grading.py. Submitting computes the total, updates the streak and
-badges, applies Lafzi spaced repetition to the words tested, and hands a numbers-only score summary
-to the commit-3 hook (P5 turns that into a git commit; raw answers never leave the database).
+badges, and applies Lafzi spaced repetition to the words tested. Answers never leave the database.
 """
 
 from __future__ import annotations
@@ -17,7 +16,6 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from . import ROOT
 from .puzzles import word_search
 from .schema import Edition
 from .store import Store, as_date, as_json
@@ -34,7 +32,6 @@ ITEMS = {
     "ws": ("puzzle", 100, "ws_found"),
     "quiz": ("puzzle", 101, "quiz"),
     "spot": ("puzzle", 102, "spot"),
-    "sunday": ("sunday", 0, "mega_quiz"),
     "marks": ("submit", 1, "marks"),
     "submit": ("submit", 0, "submit"),
 }
@@ -55,10 +52,7 @@ def max_points(ed: Edition) -> dict[str, float]:
         "interview": ed.interview is not None, "read": ed.read_aloud is not None, "ws": True, "quiz": True,
         "spot": True, "comic": ed.comic is not None, "flashback": True,
     }
-    out = {k: v for k, v in BASE_MAX.items() if present[k]}
-    if ed.sunday:
-        out["sunday"] = float(len(ed.sunday.mega_quiz))
-    return out
+    return {k: v for k, v in BASE_MAX.items() if present[k]}
 
 
 def placed_words(ed: Edition) -> list[str]:
@@ -104,7 +98,7 @@ class MarksAns(_Ans):
 
 
 ANSWER_MODELS: dict[str, type[_Ans]] = {"word": TextAns, "interview": TextAns, "ws": WsAns, "quiz": PicksAns,
-                                        "spot": SpotAns, "sunday": PicksAns, "marks": MarksAns}
+                                        "spot": SpotAns, "marks": MarksAns}
 
 
 # ---------------------------------------------------------------- deterministic scoring
@@ -164,7 +158,7 @@ class Ctx:
     edition_id: int | None
     st: Store | None
     user_id: int | None = None  # whose answers (None only when there is no DB)
-    is_owner: bool = True  # owner-only side effects: Lafzi spaced repetition, public score commit
+    is_owner: bool = True  # owner-only side effects: Lafzi spaced repetition
 
 
 def load_ctx(st: Store | None, day: date, samples_dir: Path | None = None, user: dict[str, Any] | None = None) -> Ctx:
@@ -238,12 +232,12 @@ def save(c: Ctx, key: str, answer: dict[str, Any], score: float | None, max_scor
     c.st.commit()
 
 
-# ---------------------------------------------------------------- deterministic responses (ws/quiz/spot/sunday/marks)
+# ---------------------------------------------------------------- deterministic responses (ws/quiz/spot/marks)
 def record(c: Ctx, key: str, raw: dict[str, Any]) -> dict[str, Any]:
     """Validate, merge with what is stored (first answer to a question counts), score, upsert.
     Returns {'score', 'max', 'answer'}."""
     mx = max_points(c.ed)
-    if key not in ("ws", "quiz", "spot", "sunday", "marks") or (key != "marks" and key not in mx):
+    if key not in ("ws", "quiz", "spot", "marks") or (key != "marks" and key not in mx):
         raise ScoreError(f"unknown section {key!r} for this edition")
     try:
         ans = ANSWER_MODELS[key].model_validate(raw)
@@ -252,8 +246,8 @@ def record(c: Ctx, key: str, raw: dict[str, Any]) -> dict[str, Any]:
     old = (stored(c).get(key) or {}).get("answer") or {}
     if key == "ws":
         d, pts = score_ws(c.ed, list(dict.fromkeys([*old.get("found", []), *ans.found])))
-    elif key in ("quiz", "sunday"):
-        qs = c.ed.puzzle.quiz if key == "quiz" else c.ed.sunday.mega_quiz  # type: ignore[union-attr]
+    elif key == "quiz":
+        qs = c.ed.puzzle.quiz
         d, pts, _ = score_quiz(qs, {**ans.answers, **old.get("answers", {})})
     elif key == "spot":
         d, pts = score_spot(c.ed, {**ans.picks, **old.get("picks", {})})
@@ -325,7 +319,7 @@ def word_results(c: Ctx, got: dict[str, dict[str, Any]]) -> dict[str, str]:
     return res
 
 
-def submit(c: Ctx, *, hook: Any = None) -> dict[str, Any]:
+def submit(c: Ctx) -> dict[str, Any]:
     """Score everything stored, update streak + badges + spaced repetition, return the summary."""
     mx = max_points(c.ed)
     got = stored(c)
@@ -386,30 +380,5 @@ def submit(c: Ctx, *, hook: Any = None) -> dict[str, Any]:
                (*params, day.isoformat(), uid))
     st.commit()
     save(c, "submit", summary, total, max_total)
-    if c.is_owner:  # the public score history is the owner's only
-        (hook or commit3_hook)(summary)
     return summary
 
-
-# ---------------------------------------------------------------- commit-3 hook (interface only; P5 commits)
-SUMMARY_DIR = ROOT / "data" / "score-summaries"
-SUMMARY_KEYS = {"date", "edition_no", "kind", "score", "max", "pct", "sections", "answered", "streak",
-                "best_streak", "badges", "words", "stored"}
-
-
-def public_summary(summary: dict[str, Any]) -> dict[str, Any]:
-    """Numbers and badges only. Raw answers, words and feedback never go to the public repo."""
-    return {k: v for k, v in summary.items() if k in SUMMARY_KEYS}
-
-
-def commit3_hook(summary: dict[str, Any]) -> Path:
-    """Commit 3: write the numbers-only summary to data/score-summaries/<date>.json, then (when automation
-    is armed) commit it as public/scores/<date>.json and push, in a background thread. A failure raises an
-    alert for Bob; the next daily run retries it (daily.catch_up_scores)."""
-    SUMMARY_DIR.mkdir(parents=True, exist_ok=True)
-    p = SUMMARY_DIR / f"{summary['date']}.json"
-    p.write_text(json.dumps(public_summary(summary), ensure_ascii=False, indent=2), encoding="utf-8")
-    from .daily import commit3_async
-
-    commit3_async(public_summary(summary))
-    return p

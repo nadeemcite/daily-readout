@@ -23,13 +23,13 @@ export default async function Archive() {
         <div className="mast-strip"><span>All editions</span><UserChip me={me} /></div>
         <div className="mast-main"><div className="mast-title">
           <h1><span className="t1">Daily</span> <span className="t3">Reader</span></h1>
-          <p className="mast-sub">The Daily Readout · all editions</p>
+          <p className="mast-sub">All editions</p>
         </div></div>
       </header>
       <main className="paper archive-list">
         {list.editions.map((e, i) => (
-          <a key={e.date} className={`card archive-card ${e.sunday ? "c-sunday" : tones[i % 4]}`} href={`/e/${e.date}`}>
-            <span className="label">No. {e.no}{e.sunday ? " · 🌞 Sunday" : ""}</span>
+          <a key={e.date} className={`card archive-card ${tones[i % 4]}`} href={`/e/${e.date}`}>
+            <span className="label">No. {e.no}</span>
             <h2>{short(e.date)}</h2>
             <p>🔤 <b>{e.word}</b>{e.term ? <> · 🤖 {e.term}</> : null}</p>
             <p className="small">{e.headline}</p>
