@@ -3,7 +3,8 @@
 Flow (Plan.md › Daily flow):
   1. picker.pick(): word, puzzle words, topic/term/angle, story theme, paper, wish.
   2. Writer call (creative, low temperature) + clue call (temperature 0), each validated against a
-     pydantic schema. On invalid output: one retry with the next model (the error is fed back).
+     pydantic schema. On invalid output: the next model retries with the error fed
+     back (the writer gets three tries, the other calls two).
   3. If that fails too: a deterministic "lite" edition from word-bank data (no model at all).
   4. Store the edition + items in the DB, write content/editions/<date>.json, render HTML.
 """
@@ -29,6 +30,10 @@ from .store import Store
 
 TAGLINE = "Words, tech & tales — fresh every evening"
 T = TypeVar("T", bound=BaseModel)
+WRITER_TRIES = 3  # first model, second model, first model again
+STORY_WORDS = (150, 200)  # accepted length; keep inside schema.ReadAloud, which the live API enforces too
+# "At most N" lists where dropping the extras loses nothing (models often send one too many).
+TRIM = {("word", "synonyms"): 4, ("word", "opposites"): 3, ("tech", "facts"): 3, ("story", "tricky_words"): 6}
 
 
 class GenerationError(RuntimeError):
@@ -73,7 +78,7 @@ class InterviewDraft(Strict):
 
 class StoryDraft(Strict):
     title: str
-    text: str = Field(description="160-190 words, plain text, no digits")
+    text: str = Field(description="about 185 words, 15-17 sentences, no digits")
     speak: str = Field(description="exactly the same sentences as text, with every number/symbol/acronym written as spoken words")
     tricky_words: list[str] = Field(default=[], max_length=6)
 
@@ -124,6 +129,24 @@ SYSTEM = (
     "Reply with ONE JSON object that matches the given JSON schema exactly; no markdown, no extra keys."
 )
 
+COMIC_PROMPT = (
+    "Write an original 3-panel joke starring Pixel (a curious robot, who='pixel') and Zara (a smart girl, "
+    "who='zara'). Start with a small everyday problem, make it worse in panel two, and end panel three on a "
+    "surprising punchline that pays off the setup. Build the joke around one recognizable Harry Potter "
+    "reference, such as a Sorting Hat decision, a mischievous spell, or an inconvenient invisibility cloak. "
+    "Work the reference into what goes wrong or how the characters react. Pick whichever reference best fits "
+    "the day's word, and make the joke understandable even to someone who has never read the books. "
+    "Give each panel 1-2 short lines. Let Pixel be confidently wrong sometimes and Zara tease him or get "
+    "caught out herself. Use contractions, quick reactions, and playful banter. Use the exact word of the day "
+    "naturally in the dialogue and show its meaning through what happens. Skip definitions, morals, and any "
+    "line after the punchline that explains the joke. Choose a scene from: " + ", ".join(scenes.COMIC_SCENES)
+    + ". Per panel, mood is an object keyed by character, like {\"pixel\": \"worried\", \"zara\": \"smug\"}, never a "
+    "plain string; its values are: happy, proud, worried, shocked, smug. Per panel, prop is one of: "
+    + ", ".join(scenes.COMIC_PROPS) + " or null. Add an optional sound effect (sfx, max 12 characters) to at "
+    "most two panels. Choose an action from: " + ", ".join(scenes.COMIC_ACTIONS)
+    + ". The actor doing the action is 'pixel' or 'zara'."
+)
+
 
 def _clean_meaning(m: str | None) -> str | None:
     if not m:
@@ -166,17 +189,13 @@ def writer_prompt(p: Picks) -> str:
         "hint = a nudge, not the answer. model_answer = 3-6 crisp bullet points.",
         "",
         f"story: a fun read-aloud piece, theme: {theme}. It MUST use the word of the day at least once. "
-        "160-190 words (count them), short sentences, no digits (write numbers as words), no lists. "
+        "Aim for 185 words: write 15-17 sentences of 10-13 words each. Fewer than 150 or more than 200 words is "
+        "rejected. Use short sentences, no digits (write numbers as words), no lists. "
         "speak = the same text with the same sentences, written exactly as it should be spoken "
         "(numbers, symbols, abbreviations and acronyms spelled out). tricky_words = up to 6 harder words "
         "from the text, lowercase.",
         "",
-        "comic: a 3-panel strip with two characters, Pixel (a curious robot, who='pixel') and Zara (a smart girl, "
-        "who='zara'); 1-2 short lines per panel; the word of the day appears in the dialogue and the last panel "
-        "has a punchline. scene is one of " + ", ".join(scenes.COMIC_SCENES) + ". mood values: happy, proud, "
-        "worried, shocked, smug. Per panel also: prop = one of " + ", ".join(scenes.COMIC_PROPS) + " or null; "
-        "sfx = a short sound effect like 'BOING!' (max 12 characters) or null, at most two panels; action = one of "
-        + ", ".join(scenes.COMIC_ACTIONS) + "; actor = who does the action ('pixel' or 'zara').",
+        "comic: " + COMIC_PROMPT,
         "",
         f'flashback: paper #{p.paper.no} of the "100 Research Papers That Changed AI" series: '
         f'"{p.paper.title}" ({p.paper.year}). authors = the real author list (shorten with "et al." if more than four). '
@@ -252,14 +271,15 @@ def _ask(
     out: type[T], user: str, *, purpose: str, temperature: float, max_tokens: int, day: date,
     store: Store | None, models: list[str], check: Callable[[T], None], attempts: Attempts,
     transport: llm.Transport | None = None, prepare: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
+    tries: int = 2,
 ) -> tuple[T, str]:
-    """First model, then ONE retry with the next model (with the validation error fed back)."""
+    """Up to `tries` calls, cycling through the models, each retry with the last validation error fed back."""
     schema = inline_schema(out.model_json_schema())
     shape = json.dumps(skeleton(schema), ensure_ascii=False)
     user = (f"{user}\n\nReturn exactly this JSON shape (same keys, no others; replace the placeholder values; "
             f"arrays may have more items):\n{shape}")
     err = None
-    for model in models[:2]:
+    for model in (models[i % len(models)] for i in range(tries if len(models) > 1 else 1)):
         prompt = user if err is None else f"{user}\n\nA previous attempt was rejected: {err}\nFix that."
         try:
             reply = llm.chat_json(model=model, system=SYSTEM, user=prompt, schema=schema, temperature=temperature,
@@ -340,8 +360,9 @@ def _check_writer(p: Picks) -> Callable[[WriterOut], None]:
         if not uses_word(w.story.text, word) and word.lower() not in w.story.text.lower():
             raise ValueError(f'story must use the word "{word}"')
         n = len(w.story.text.split())
-        if not 150 <= n <= 200:
-            raise ValueError(f"story text must be 150-200 words, got {n}")
+        lo, hi = STORY_WORDS
+        if not lo <= n <= hi:
+            raise ValueError(f"story text must be {lo}-{hi} words, got {n}")
         if p.wish and p.wish.placement == "feature" and not w.asked:
             raise ValueError("asked is required (a reader asked a question)")
     return check
@@ -351,6 +372,10 @@ def _prepare_writer(p: Picks) -> Callable[[dict[str, Any]], dict[str, Any]]:
     def prep(d: dict[str, Any]) -> dict[str, Any]:
         if not (p.wish and p.wish.placement == "feature"):
             d["asked"] = None  # models sometimes fill the optional block anyway
+        for (section, key), most in TRIM.items():
+            part = d.get(section)
+            if isinstance(part, dict) and isinstance(part.get(key), list):
+                part[key] = part[key][:most]
         return d
     return prep
 
@@ -562,7 +587,7 @@ def generate(
             w, model = _ask(WriterOut, writer_prompt(p), purpose="writer", temperature=float(cfg.get("writer_temperature", 0.4)),
                             max_tokens=int(cfg.get("writer_max_tokens", 6000)), day=day, store=st, models=models,
                             check=_check_writer(p), attempts=attempts, transport=transport,
-                            prepare=_prepare_writer(p))
+                            prepare=_prepare_writer(p), tries=WRITER_TRIES)
             main = p.word.word if p.word else w.word.word.strip()
             words = [main] + [x.word for x in p.puzzle_words if x.word.lower() != main.lower()][:4]
             meanings = {x.word: _clean_meaning(x.meaning) for x in p.puzzle_words}

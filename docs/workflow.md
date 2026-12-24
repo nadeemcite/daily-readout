@@ -9,7 +9,7 @@ flowchart TD
     gen --> pick[pick due words · tech word · interview Q<br/>spaced repetition from DB]
     pick --> llm{Ollama Cloud<br/>strict JSON}
     llm -->|valid| validate[pydantic schema check]
-    llm -->|invalid| retry[retry once, other model] --> validate2{valid?}
+    llm -->|invalid| retry[retry with other model, 3 tries in all] --> validate2{valid?}
     validate2 -->|no| lite[lite edition fallback]
     validate2 -->|yes| validate
     validate --> puzzles[deterministic puzzles<br/>word search · quiz · spot-the-word]

@@ -158,7 +158,7 @@ P5 (automation):
   `Persistent=false`, so a missed slot is not replayed at boot.
 - Flow:
   1. Score catch-up.
-  2. Generate: first model, one retry with the next model, then lite (a forced lite run if even that fails).
+  2. Generate: first model, next model, first model again, then lite (a forced lite run if even that fails).
   3. Sunday special.
   4. Render + audio, then publish.
   5. Commit 1: `public/editions/<date>.json`.

@@ -29,8 +29,8 @@ tts:
   server_url: "http://127.0.0.1:8430"
 
 
-# Content generation (P2): Ollama Cloud, strict JSON. First model writes; on invalid output ONE retry
-# with the next model, then a deterministic "lite" edition (no model).
+# Content generation (P2): Ollama Cloud, strict JSON. First model writes; on invalid output the
+# next model retries (three writer tries in all), then a deterministic "lite" edition (no model).
 llm:
   base_url: "https://ollama.com"
   timeout_s: 180

@@ -300,13 +300,39 @@ def test_generate_retries_once_with_next_model(st):
     assert "rejected" in fake.calls[1]["messages"][1]["content"]
 
 
+def test_generate_third_try_goes_back_to_first_model(st):
+    wordbank.import_bank(st, BANK, LOG)
+    fake = Fake(bad=2)
+    r = generator.generate(date(2026, 12, 18), store=st, transport=fake)
+    assert r.edition.kind == "regular" and r.model == "deepseek-v4.1-flash"
+    assert [c["model"] for c in fake.calls[:3]] == ["deepseek-v4.1-flash", "kimi-k3", "deepseek-v4.1-flash"]
+
+
+def test_generate_trims_overlong_lists_without_a_retry(st):
+    wordbank.import_bank(st, BANK, LOG)
+    fake = Fake()
+
+    def chatty(body):
+        r = fake(body)
+        out = json.loads(r["message"]["content"])
+        if "tech" in out:
+            out["tech"]["facts"] = ["a", "b", "c", "d"]
+            out["word"]["opposites"] = ["a", "b", "c", "d"]
+            r["message"]["content"] = json.dumps(out)
+        return r
+
+    r = generator.generate(date(2026, 12, 18), store=st, transport=chatty)
+    assert r.edition.kind == "regular" and len(fake.calls) == 3
+    assert r.edition.tech_word.facts == ["a", "b", "c"] and r.edition.word_wall.opposites == ["a", "b", "c"]
+
+
 def test_generate_falls_back_to_lite_and_keeps_wish(st, tmp_path):
     wordbank.import_bank(st, BANK, LOG)
     wid = _wish(st, "Why do cats purr?", "2026-12-10 03:00:00")
     fake = Fake(bad=99)
     r = generator.generate(date(2026, 12, 18), store=st, transport=fake)
     ed = r.edition
-    assert ed.kind == "lite" and r.model is None and len(fake.calls) == 2  # first try + ONE retry
+    assert ed.kind == "lite" and r.model is None and len(fake.calls) == 3  # first try + two retries
     assert ed.tech_word is None and ed.read_aloud is None and ed.comic is None
     assert ed.curiosity.queued == 1 and st.val("SELECT status FROM wishes WHERE id = ?", (wid,)) == "queued"
     html = render.render_edition(ed, tmp_path).read_text()
