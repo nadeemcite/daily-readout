@@ -101,13 +101,13 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _categories(a: argparse.Namespace) -> int:
-    from .categories import CATEGORIES, LANGS, evals, run
+    from .categories import CATEGORIES, LANGS, WRITTEN, evals, run
     from .store import Store
 
     if a.action == "evals":
         ok = True
-        for key in a.category or CATEGORIES:
-            cat = CATEGORIES[key]
+        for key in a.category or WRITTEN:
+            cat = WRITTEN[key]
             contents = []
             if a.lang:  # explain English that already passed: written by the category's first approved model
                 writer = evals.approved(cat, run.settings(key)["models"])
@@ -140,12 +140,12 @@ def _categories(a: argparse.Namespace) -> int:
             for n in r["notes"]:
                 print(f"      note: {n}")
         return 0 if all(r["ok"] for r in res.values()) else 1
-    for key, cat in CATEGORIES.items():
-        users = run.users_of(st, key)
+    for key, cat in WRITTEN.items():
+        users = run.users_of(st, key) if key in CATEGORIES else []
         langs = run.langs_of(users)
         spares = st.val("SELECT COUNT(*) FROM content_spares WHERE category = ?", (key,))
         print(f"{key:12} users {len(users)}, help {'/'.join(langs) or '-'}, {day}: "
-              f"{'ready' if run.load(st, day, key) else 'none'}, spares {spares}")
+              f"{'one per question' if key not in CATEGORIES else 'ready' if run.load(st, day, key) else 'none'}, spares {spares}")
         print(f"{'':12} approved: {evals.approved(cat, run.settings(key)['models'])}")
         for lang in LANGS:
             print(f"{'':12} {lang}: {evals.approved(cat, run.settings('help')['models'][lang], lang)}")

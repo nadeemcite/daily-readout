@@ -11,7 +11,8 @@ from pydantic import Field
 
 from ..puzzles import PuzzleWord, build_puzzle, uses_word, word_search
 from ..schema import Puzzle, Strict
-from .base import AnswerError, Category, Ctx, Marked, MarkOpts, WordHelp, same_words
+from .marking import items, mark_picks
+from .base import Category, Ctx, Marked, MarkOpts, WordHelp, same_words
 
 
 class Clue(Strict):
@@ -91,17 +92,10 @@ class Puzzles(Category[Content]):
         points = self.parts[part]
         if part == "ws":
             words = self._grid(content, opts.day)[1]
-            got = {str(w).strip().upper() for w in [*before.get("found", []), *_items(answer.get("found"), list)]}
+            got = {str(w).strip().upper() for w in [*before.get("found", []), *items(answer.get("found"), list)]}
             found = [w for w in words if w in got]
             return Marked({"found": found}, round(points * len(found) / len(words), 1))
-        questions = content.puzzle.quiz if part == "quiz" else content.puzzle.spot_the_wrong_word
-        picks: dict[str, Any] = {}
-        for k, v in {**_items(answer.get("picks"), dict), **before.get("picks", {})}.items():
-            if str(k) not in map(str, range(len(questions))) or not isinstance(v, int | str) or len(str(v)) > 60:
-                raise AnswerError("unknown question or answer")
-            picks[str(k)] = v
-        right = {k: _right(questions[int(k)], v) for k, v in picks.items()}
-        return Marked({"picks": picks, "right": right}, round(points * sum(right.values()) / len(questions), 1))
+        return mark_picks(content.puzzle.quiz if part == "quiz" else content.puzzle.spot_the_wrong_word, answer, old, points)
 
     def topic(self, content: Content, ctx: Ctx) -> tuple[str, str | None]:
         return " ".join(c.word.lower() for c in content.words), None
@@ -125,20 +119,6 @@ class Puzzles(Category[Content]):
             if q["type"] == "mcq":
                 q["answer"] = (q["answer"] + 1) % len(q["options"])
         return Content.model_validate(d)
-
-
-def _items(v: Any, kind: type) -> Any:
-    if v is not None and (not isinstance(v, kind) or len(v) > 20):
-        raise AnswerError("invalid answer")
-    return v or kind()
-
-
-def _right(q: Any, v: int | str) -> bool:
-    if hasattr(q, "wrong"):  # spot the wrong word
-        return str(v).strip().lower() == q.wrong.lower()
-    if q.type == "blank":
-        return str(v).strip().lower() in [a.lower() for a in (q.answer, *q.accept)]
-    return type(v) is int and v == q.answer
 
 
 CATEGORY = Puzzles()

@@ -24,6 +24,8 @@ class Grader(Models):
     def _reply(self, user, system):
         if "Target word:" in user:
             return "grade", {"result": self.sentence, "feedback": "Lovely use of the word.", "better": None}
+        if "Candidate's answer" in user:
+            return "grade", {"score": 4, "missed": ["caching"], "nice": "Clear."}
         return super()._reply(user, system)
 
 
@@ -307,7 +309,7 @@ def test_word_bank_moves_into_its_owners_list(tmp_path):
                 "('candid', 'english', 'open and honest', 'Be candid.', 2, '2026-12-30', 1), ('RAG', 'tech', 'x', '', 0, NULL, 1), "
                 "('blank', 'english', NULL, '', 0, NULL, 1)")
     conn.commit()
-    assert db.migrate(conn, "sqlite") == ["0008_revision"]
+    assert "0008_revision" in db.migrate(conn, "sqlite")
     rows = [tuple(r) for r in cur.execute("SELECT user_id, word, example, stage, due_date FROM revision")]
     assert rows == [(1, "candid", "Be candid.", 2, "2026-12-30")]
 

@@ -7,11 +7,28 @@ from typing import Any
 
 from pydantic import Field
 
-from .. import schema
-from ..generator import COMIC_PROMPT
+from .. import scenes, schema
 from ..puzzles import uses_word
 from ..schema import Strict
 from .base import Category, Ctx, avoid
+
+COMIC_PROMPT = (
+    "Write an original 3-panel joke starring Pixel (a curious robot, who='pixel') and Zara (a smart girl, "
+    "who='zara'). Start with a small everyday problem, make it worse in panel two, and end panel three on a "
+    "surprising punchline that pays off the setup. Build the joke around one recognizable Harry Potter "
+    "reference, such as a Sorting Hat decision, a mischievous spell, or an inconvenient invisibility cloak. "
+    "Work the reference into what goes wrong or how the characters react. Pick whichever reference best fits "
+    "the day's word, and make the joke understandable even to someone who has never read the books. "
+    "Give each panel 1-2 short lines. Let Pixel be confidently wrong sometimes and Zara tease him or get "
+    "caught out herself. Use contractions, quick reactions, and playful banter. Use the exact word of the day "
+    "naturally in the dialogue and show its meaning through what happens. Skip definitions, morals, and any "
+    "line after the punchline that explains the joke. Choose a scene from: " + ", ".join(scenes.COMIC_SCENES)
+    + ". Per panel, mood is an object keyed by character, like {\"pixel\": \"worried\", \"zara\": \"smug\"}, never a "
+    "plain string; its values are: happy, proud, worried, shocked, smug. Per panel, prop is one of: "
+    + ", ".join(scenes.COMIC_PROPS) + " or null. Add an optional sound effect (sfx, max 12 characters) to at "
+    "most two panels. Choose an action from: " + ", ".join(scenes.COMIC_ACTIONS)
+    + ". The actor doing the action is 'pixel' or 'zara'."
+)
 
 
 class Content(schema.Comic):

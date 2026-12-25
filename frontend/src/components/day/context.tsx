@@ -46,7 +46,7 @@ export function DayProvider({ initial, children }: { initial: HomePayload; child
   const applied = useCallback((key: Card["key"], part: string, r: AnswerReply) => {
     setH((h) => withCard(h, key, (c) => {
       const old = c.answers[part];
-      if (part !== "ws" && part !== "quiz" && part !== "spot" && old && old.score > r.score) return c; // the better try stays
+      if ((part === "read" || part === "sentence") && old && old.score > r.score) return c; // the better try stays
       return { ...c, answers: { ...c.answers, [part]: r } } as Card;
     }));
     setScore(r.day_score);

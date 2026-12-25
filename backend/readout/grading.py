@@ -27,6 +27,7 @@ from pydantic import Field, ValidationError
 
 from . import llm
 from .config import load_config
+from .modelcall import inline_schema, parse_json, skeleton
 from .schema import Strict
 from .speech import spoken
 
@@ -71,8 +72,6 @@ class Graded:
 
 def _ask_grade(out: type[Strict], user: str, *, purpose: str, day: date | None, store: Any,
                transport: llm.Transport | None) -> tuple[Strict | None, str | None, list[str]]:
-    from .generator import inline_schema, parse_json, skeleton
-
     schema = inline_schema(out.model_json_schema())
     user = f"{user}\n\nReturn exactly this JSON shape (same keys, no others):\n{json.dumps(skeleton(schema))}"
     errors: list[str] = []

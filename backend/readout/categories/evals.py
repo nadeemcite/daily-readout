@@ -105,7 +105,7 @@ def judge_help(cat: Category, content: Any, help: Any, lang: str, transport: llm
 def run_content(cat: Category, model: str, *, transport: llm.Transport | None = None) -> Report:
     def one(i: int) -> Case:
         ctx, a = cat.cases[i], Attempts()
-        c = Case(ctx.word)
+        c = Case(ctx.subject or ctx.word)
         try:
             c.content, _ = run.write(cat, ctx, [model], attempts=a, transport=transport)
             c.verdict = judge_content(cat, c.content, transport)

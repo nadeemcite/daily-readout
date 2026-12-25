@@ -136,7 +136,7 @@ def test_daily_disarmed_and_off_schedule_do_nothing(world):
 def test_daily_full_run(world):
     alerts.set_armed(True)
     r = daily.run(now=at("2026-12-18T14:02"), store=world.st)
-    assert r.ok and r.steps == {"story": "via m", "cleanup": "nothing old"} and world.calls == [date(2026, 12, 18)]
+    assert r.ok and r.steps == {"story": "via m", "questions": "0 answered, 0 declined, 0 failed", "cleanup": "nothing old"} and world.calls == [date(2026, 12, 18)]
     s = alerts.read_status()
     assert s["last_run"]["ok"] is True and s["armed"] is True and s["unacked_alerts"] == 0
 

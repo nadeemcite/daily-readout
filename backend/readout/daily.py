@@ -4,6 +4,7 @@
             (schedule.slot). The one at 22:30 local is a same-night catch-up: it runs only if that date's
             run did not complete (downtime), else it skips at once. Nothing happens unless armed.
   content   one category at a time: English content, help per language in use, Phonon audio (categories/run.py)
+  questions one waiting question per reader (inbox.py)
   cleanup   delete what is older than 14 days (cleanup.py)
 
 Every step's outcome goes to data/status.json; failures go to data/alerts.jsonl. Re-running the same date
@@ -82,6 +83,7 @@ def run(*, now: datetime | None = None, day: date | None = None, dry_run: bool =
     try:
         st = store or Store.open()
         _content(rep, day, audio=audio, st=st, llm_transport=llm_transport)
+        _questions(rep, day, st, llm_transport)
         _cleanup(rep, day, st)
     except Exception as e:  # noqa: BLE001 - never die silently
         rep.step("crash", f"{type(e).__name__}: {e}", failed=True)
@@ -109,6 +111,20 @@ def _content(rep: Report, day: date, *, audio: bool, st: Store, llm_transport: A
             alerts.alert(key, f"{day} {key}: {r['result']}", day=day)
         elif r["result"].startswith("spare"):
             alerts.alert(key, f"{day}: the models failed for {key}, a spare went out", level="warning", day=day)
+
+
+def _questions(rep: Report, day: date, st: Store, llm_transport: Any) -> None:
+    from . import inbox
+
+    try:
+        r = inbox.answer_all(st, day, transport=llm_transport)
+    except Exception as e:  # noqa: BLE001 - the questions wait for tomorrow
+        st.rollback()
+        r = {"asked": 0, "answered": 0, "declined": 0, "failed": 1, "notes": [f"{type(e).__name__}: {str(e)[:160]}"]}
+    rep.step("questions", f"{r['answered']} answered, {r['declined']} declined, {r['failed']} failed")
+    rep.notes += r["notes"]
+    if r["failed"]:
+        alerts.alert("questions", f"{day}: {r['failed']} readers' questions not answered", level="warning", day=day)
 
 
 def _cleanup(rep: Report, day: date, st: Store) -> None:

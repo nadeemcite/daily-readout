@@ -202,7 +202,7 @@ class Flashback(Strict):
 
 
 class CuriosityInbox(Strict):
-    """'Kuch naya jaanna hai?' box. Wishes are saved via POST /api/wish; the generator fills the count."""
+    """'Kuch naya jaanna hai?' box. Old editions only."""
 
     queued: int = Field(default=0, ge=0)
 

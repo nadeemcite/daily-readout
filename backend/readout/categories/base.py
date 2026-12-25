@@ -51,6 +51,7 @@ class Ctx:
     words: tuple[str, ...] = ()     # puzzle words: the word of the day + 4 others
     theme: str = ""                 # story theme
     recent: tuple[str, ...] = ()    # this category's recent titles, so jokes and stories don't repeat
+    subject: str = ""               # the term, interview angle, paper or question, for categories that have subjects()
 
 
 class WordHelp(Strict):
@@ -103,6 +104,10 @@ class Category(Generic[C]):
         raise AnswerError("nothing to answer here")
 
     # ---- the nightly job
+    def subjects(self) -> tuple[str, ...]:
+        """What it can be about, in order: code gives the least used one as ctx.subject. Empty: it follows the word."""
+        return ()
+
     def prompt(self, ctx: Ctx) -> str:
         raise NotImplementedError
 

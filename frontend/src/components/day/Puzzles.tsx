@@ -1,7 +1,7 @@
 "use client";
 // Puzzle Page (word search, quick quiz, spot the wrong word).
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { PuzzlesCard } from "@/lib/types";
+import type { PuzzlesCard, Question, TechCard } from "@/lib/types";
 import { Help, bare } from "./common";
 import { useDay } from "./context";
 
@@ -120,9 +120,8 @@ function WordSearch({ card }: { card: PuzzlesCard }) {
 }
 
 /** The first answer to each question counts. */
-function Quiz({ card }: { card: PuzzlesCard }) {
+export function Quiz({ card, qs }: { card: PuzzlesCard | TechCard; qs: Question[] }) {
   const { send } = useDay();
-  const qs = card.content.quiz;
   const chosen: Record<string, number | string> = card.answers.quiz?.answer.picks || {};
   const [blanks, setBlanks] = useState<Record<number, string>>({});
   const right = (qi: number) => {
@@ -209,7 +208,7 @@ export function Puzzles({ card }: { card: PuzzlesCard }) {
         <div className="side">
           <div className="quiz-box">
             <h3>Quick Quiz <small>{n}/{card.content.quiz.length}</small></h3>
-            <Quiz card={card} />
+            <Quiz card={card} qs={card.content.quiz} />
           </div>
           <Spot card={card} />
         </div>

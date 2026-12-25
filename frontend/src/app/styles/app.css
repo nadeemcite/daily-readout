@@ -49,3 +49,13 @@
 .cats label { display: flex; gap: 12px; align-items: center; cursor: pointer; }
 .cats label span { display: grid; line-height: 1.3; }
 .cats input { width: 22px; height: 22px; accent-color: var(--grape); flex: none; }
+
+/* Tech word, research paper, ask anything */
+.tech-grid { display: grid; gap: 18px; margin-bottom: 16px; }
+.tech-grid > * { min-width: 0; }
+.paper-parts { display: grid; gap: 4px 22px; margin-top: 12px; }
+@media (min-width: 900px) { .tech-grid { grid-template-columns: 1fr 1fr; align-items: start; } .paper-parts { grid-template-columns: repeat(3, 1fr); } }
+.ask-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.ask-list li { display: flex; gap: 12px; align-items: center; justify-content: space-between; border-top: 2px dashed var(--ink-soft); padding-top: 8px; }
+.ask-list span { min-width: 0; overflow-wrap: anywhere; }
+.c-tech .speak-row, .c-interview .speak-row, .c-flash .speak-row { margin-bottom: 14px; }

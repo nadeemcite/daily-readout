@@ -47,7 +47,17 @@ export type PuzzlesCard = CardOf<"puzzles", {
   grid: string[][]; words: string[];
 }, { words: WordHelp[] }>;
 export type ComicCard = CardOf<"comic", { title: string; word: string; panels: Panel[] }, { joke: string }>;
-export type Card = VocabularyCard | StoryCard | PuzzlesCard | ComicCard;
+export type TechCard = CardOf<"tech_word", {
+  term: string; topic: string; expansion: string; one_liner: string; analogy: string; in_a_sentence: string;
+  animation: string; labels: string[]; steps: { label: string; caption: string }[]; quiz: MCQ[];
+}, { meaning: string; analogy: string }>;
+export type InterviewCard = CardOf<"interview", {
+  topic: string; question: string; difficulty: "easy" | "medium" | "hard"; hint: string;
+}, { question: string; hint: string }>;
+export type PaperCard = CardOf<"research_paper", {
+  no: number; paper: string; year: number; link: string; problem: string; idea: string; impact: string; fun_fact: string;
+}, { gist: string }>;
+export type Card = VocabularyCard | StoryCard | PuzzlesCard | TechCard | InterviewCard | PaperCard | ComicCard;
 export interface NoCard { key: string; name: string; scored: boolean; id: null } // not made for that day
 
 export type Lang = "none" | "hinglish" | "hindi" | "thai";
@@ -59,9 +69,17 @@ export interface Score { score: number; max: number; categories: Record<string, 
 export interface DayItem { day: string; done: boolean; score: number | null; max: number | null }
 export interface RevisionWord { id: number; meaning: string; sentence: string | null; help: string | null; first: string; letters: number }
 
+export interface Inbox { waiting: { id: number; text: string }[]; left: number }
+export interface Asked extends Inbox {
+  answer: {
+    question: string; content: { title: string; paragraphs: string[]; fun_fact: string | null } | null; help: { answer: string } | null;
+  } | null; // content null: we could not answer it
+}
+
 export interface HomePayload {
   ok: true; user: User; today: string | null; day: string | null; streak: Streak; cards: (Card | NoCard)[]; days: DayItem[];
   score: Score | null; revision: { cards: RevisionWord[]; waiting: number; total: number };
+  asked: Asked;
 }
 export interface AnswerReply extends Stored { ok: true; max: number; best: number; day_score: Score; streak: Streak }
 export interface ReviseReply {

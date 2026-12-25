@@ -82,7 +82,12 @@ def pick(st: Store, day: date, key: str, *, spare: bool = False) -> Ctx:
     held = {r["topic"] for r in st.all("SELECT topic FROM content_spares WHERE category = 'story'")}
     options = THEMES[::-1] if spare else THEMES
     theme = _least_used(tuple(t for t in options if t not in held), themes)
-    return Ctx(day, word, words, theme, tuple(titles))
+    subject = ""
+    if subjects := CATEGORIES[key].subjects():
+        taken = {r["topic"] for r in st.all("SELECT topic FROM content_spares WHERE category = ?", (key,))}
+        order = subjects[::-1] if spare else subjects
+        subject = _least_used(tuple(s for s in order if s not in taken) or order, _used(st, key))
+    return Ctx(day, word, words, theme, tuple(titles), subject)
 
 
 def _by_day(day: date, spare: bool) -> list[str]:
@@ -208,7 +213,7 @@ def _take_spare(st: Store, day: date, cat: Category) -> int | None:
     content = cat.content.model_validate(as_json(r["content"]))
     st.run("DELETE FROM content_spares WHERE id = ?", (r["id"],))
     # the topic was chosen when the spare was made; only a story's topic is not in its content
-    return _save(st, day, cat, content, r["model"], True, Ctx(day, "", theme=r["topic"]))
+    return _save(st, day, cat, content, r["model"], True, Ctx(day, "", theme=r["topic"], subject=r["topic"]))
 
 
 # ---------------------------------------------------------------- the nightly steps

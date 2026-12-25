@@ -47,6 +47,78 @@
    "on": "2026-12-25"
   }
  },
+ "interview": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "b2ae3ce362c7a0f7",
+   "fun": 4.6,
+   "level": 4,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.2,
+   "cases": 5,
+   "fingerprint": "b2ae3ce362c7a0f7",
+   "fun": 5,
+   "level": 4.6,
+   "on": "2026-12-25"
+  }
+ },
+ "interview/hindi": {
+  "kimi-k3": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "6d127c001011d29e",
+   "fun": 4,
+   "level": 4.6,
+   "on": "2026-12-25"
+  }
+ },
+ "interview/hinglish": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "28ef72a9e8288271",
+   "fun": 4.4,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "28ef72a9e8288271",
+   "fun": 4.4,
+   "level": 5,
+   "on": "2026-12-25"
+  }
+ },
+ "interview/thai": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "c56651c811c3ac28",
+   "fun": 4.2,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "c56651c811c3ac28",
+   "fun": 4.4,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3.1-pro": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "c56651c811c3ac28",
+   "fun": 4.2,
+   "level": 5,
+   "on": "2026-12-25"
+  }
+ },
  "puzzles": {
   "deepseek-v4.1-flash": {
    "accuracy": 5,
@@ -95,6 +167,78 @@
    "on": "2026-12-25"
   }
  },
+ "research_paper": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "c9385e05ef5214bf",
+   "fun": 4.2,
+   "level": 4.6,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "c9385e05ef5214bf",
+   "fun": 4.6,
+   "level": 4.6,
+   "on": "2026-12-25"
+  }
+ },
+ "research_paper/hindi": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.4,
+   "cases": 5,
+   "fingerprint": "84f197b6aca84ae3",
+   "fun": 4,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "84f197b6aca84ae3",
+   "fun": 4.4,
+   "level": 4.8,
+   "on": "2026-12-25"
+  }
+ },
+ "research_paper/hinglish": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "a055c31c3ecc7a23",
+   "fun": 4.6,
+   "level": 4.8,
+   "on": "2026-12-25"
+  }
+ },
+ "research_paper/thai": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "beb749c4e6e9b51d",
+   "fun": 4.4,
+   "level": 4.6,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "beb749c4e6e9b51d",
+   "fun": 4.4,
+   "level": 4.8,
+   "on": "2026-12-25"
+  },
+  "kimi-k3.1-pro": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "beb749c4e6e9b51d",
+   "fun": 4.4,
+   "level": 5,
+   "on": "2026-12-25"
+  }
+ },
  "story": {
   "kimi-k3": {
    "accuracy": 4.4,
@@ -132,6 +276,78 @@
    "fingerprint": "9454bffe48dbbaf7",
    "fun": 4,
    "level": 5,
+   "on": "2026-12-25"
+  }
+ },
+ "tech_word": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "f789e060a01dce04",
+   "fun": 4.6,
+   "level": 4.6,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "f789e060a01dce04",
+   "fun": 4.4,
+   "level": 4.2,
+   "on": "2026-12-25"
+  }
+ },
+ "tech_word/hindi": {
+  "kimi-k3": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "5bff96618cb695da",
+   "fun": 4.6,
+   "level": 4.8,
+   "on": "2026-12-25"
+  }
+ },
+ "tech_word/hinglish": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "cc882e02e9418e57",
+   "fun": 4.4,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "cc882e02e9418e57",
+   "fun": 4.4,
+   "level": 5,
+   "on": "2026-12-25"
+  }
+ },
+ "tech_word/thai": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "fbd45d2f2c195928",
+   "fun": 4.8,
+   "level": 4.8,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "fbd45d2f2c195928",
+   "fun": 4.8,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3.1-pro": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "fbd45d2f2c195928",
+   "fun": 4.6,
+   "level": 4.8,
    "on": "2026-12-25"
   }
  },
@@ -203,6 +419,86 @@
    "cases": 5,
    "fingerprint": "56b18608d3db2c5c",
    "fun": 4.6,
+   "level": 5,
+   "on": "2026-12-25"
+  }
+ },
+ "you_asked": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "fd43c5fef9a5b58c",
+   "fun": 4.4,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.2,
+   "cases": 5,
+   "fingerprint": "fd43c5fef9a5b58c",
+   "fun": 4.4,
+   "level": 4.8,
+   "on": "2026-12-25"
+  }
+ },
+ "you_asked/hindi": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "1719f3645db8d31c",
+   "fun": 4,
+   "level": 4.6,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "1719f3645db8d31c",
+   "fun": 4.6,
+   "level": 4.6,
+   "on": "2026-12-25"
+  }
+ },
+ "you_asked/hinglish": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "c3190fc3684af56d",
+   "fun": 4.6,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "c3190fc3684af56d",
+   "fun": 4.6,
+   "level": 4.8,
+   "on": "2026-12-25"
+  }
+ },
+ "you_asked/thai": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "c7c6db7219ec48b4",
+   "fun": 4.4,
+   "level": 4.8,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.4,
+   "cases": 5,
+   "fingerprint": "c7c6db7219ec48b4",
+   "fun": 4.4,
+   "level": 4.6,
+   "on": "2026-12-25"
+  },
+  "kimi-k3.1-pro": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "c7c6db7219ec48b4",
+   "fun": 4.8,
    "level": 5,
    "on": "2026-12-25"
   }

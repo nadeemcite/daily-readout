@@ -13,7 +13,7 @@ import json
 from datetime import date, timedelta
 from typing import Any
 
-from . import revision
+from . import inbox, revision
 from .categories import CATEGORIES, DEFAULTS
 from .categories.base import MarkOpts
 from .speech import sentence_ids, spoken
@@ -124,7 +124,7 @@ def answer(st: Store, user: dict[str, Any], content_id: int, part: str, raw: Any
     old = _answers(st, uid, day).get(cat.key, {}).get(part)
     new = cat.mark(part, content, raw, old, MarkOpts(day, st, charge))
     top = cat.parts[part]
-    if old is None or new.score >= old["score"]:
+    if old is None or new.score >= old["score"] or old["grader"] == "rules":  # a real grade replaces a rough one
         jp = st.json_param()
         st.run(f"INSERT INTO content_answers (user_id, content_id, part, answer, score, max_score, result, feedback, "
                f"grader_model) VALUES (?, ?, ?, {jp}, ?, ?, ?, ?, ?) ON CONFLICT (user_id, content_id, part) DO UPDATE SET "
@@ -196,10 +196,11 @@ def page(st: Store, user: dict[str, Any], day: date | None = None) -> dict[str, 
     """Everything the home page (or an older day's page) shows this reader."""
     uid, today = int(user["id"]), reading_day(st)
     streak_, keys = streak(st, uid), categories_of(st, uid)
+    day = day or today
     out: dict[str, Any] = {"ok": True, "user": user, "today": today and today.isoformat(), "day": None, "streak": streak_,
                            "cards": [], "days": _history(st, uid, today) if today else [], "score": None,
-                           "revision": revision.cards(st, uid, today or date.today())}
-    day = day or today
+                           "revision": revision.cards(st, uid, today or date.today()),
+                           "asked": inbox.page(st, user, day)}
     if day is None:
         return out
     rows = {r["category"]: r for r in st.all("SELECT id, category, content FROM daily_content WHERE day = ?", (day.isoformat(),))}

@@ -1,10 +1,14 @@
 "use client";
 import type { Card, HomePayload, NoCard } from "@/lib/types";
+import { AskBox, YouAsked } from "./Asked";
 import { Comic } from "./Comic";
 import { DayProvider, useDay } from "./context";
+import { Interview } from "./Interview";
+import { Paper } from "./Paper";
 import { Puzzles } from "./Puzzles";
 import { ReadAloud } from "./ReadAloud";
 import { Revise } from "./Revise";
+import { Tech } from "./Tech";
 import { Days, Masthead, Welcome } from "./Top";
 import { Vocabulary } from "./Vocabulary";
 
@@ -17,6 +21,9 @@ function OneCard({ card, wide }: { card: Card | NoCard; wide: boolean }) {
     case "vocabulary": return <Vocabulary card={c} span={wide ? 12 : 7} />;
     case "story": return <ReadAloud card={c} span={wide ? 12 : 5} />;
     case "puzzles": return <Puzzles card={c} />;
+    case "tech_word": return <Tech card={c} />;
+    case "interview": return <Interview card={c} />;
+    case "research_paper": return <Paper card={c} />;
     case "comic": return <Comic card={c} />;
   }
 }
@@ -33,7 +40,9 @@ function Body() {
       <main className="paper">
         <Welcome />
         {H.day === H.today ? <Revise /> : null}
+        <YouAsked />
         {H.cards.map((c) => <OneCard key={`${c.key}${c.id}`} card={c} wide={!pair} />)}
+        {H.day === H.today ? <AskBox /> : null}
         {H.day ? null : <p className="card span-12">The first edition arrives tonight. Come back tomorrow!</p>}
       </main>
       <footer className="foot">

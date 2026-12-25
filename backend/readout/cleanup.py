@@ -1,4 +1,4 @@
-"""The nightly 14-day cleanup. Deleted: older content, its help, answers and audio, old editions, and cached speech and
+"""The nightly 14-day cleanup. Deleted: older content, its help, answers and audio, answered questions, old editions, and cached speech and
 model replies nobody used for 14 days. Kept: streaks, scores, revision lists, and the short list of used words and topics."""
 
 from __future__ import annotations
@@ -37,10 +37,11 @@ def run(st: Store, day: date) -> str:
     """Counted back from the newest content, so nights without new content never empty the site."""
     newest = min(day, reading_day(st) or day)
     first = newest - timedelta(days=KEEP_DAYS - 1)  # the oldest day that stays
-    for r in st.all("SELECT edition_date, content FROM editions WHERE edition_date < ?", (first.isoformat(),)):
+    for r in st.all("SELECT edition_date, content FROM editions"):
         _remember_edition(st, as_date(r["edition_date"]), as_json(r["content"]))  # type: ignore[arg-type]
     gone = st.run("DELETE FROM daily_content WHERE day < ?", (first.isoformat(),))
     gone += st.run("DELETE FROM editions WHERE edition_date < ?", (first.isoformat(),))
+    gone += st.run("DELETE FROM questions WHERE answer_day < ?", (first.isoformat(),))
     st.commit()
     folders = [d for d in (tts.AUDIO_DIR.glob("*") if tts.AUDIO_DIR.is_dir() else ())
                if d.is_dir() and re.fullmatch(r"\d{4}-\d\d-\d\d", d.name) and d.name < first.isoformat()]

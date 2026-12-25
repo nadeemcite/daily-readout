@@ -45,8 +45,8 @@ Other commands:
 .venv/bin/python -m readout edition-token     # create readout_edition_token in Secret Manager (value never shown)
 ```
 
-`generator.py`, `picker.py`, `papers.py`, `scenes.py` and the `editions`/`items`/`responses`/`wishes` tables belong to the old
-one-page edition. Nothing runs them now; stage 4 of the replan reuses their prompts and rules, then they go.
+The `editions`/`items`/`responses`/`wishes` tables belong to the old one-page edition. Nothing writes them now; the nightly
+cleanup keeps their tech words, interview angles and papers in `content_history`, so those don't repeat.
 
 Auth, answers, grading, score:
 
@@ -81,6 +81,8 @@ API (all JSON, ≤16 KB; `readout/reader.py`):
 
 Rules:
 - The reading day is the newest day with content, so it changes at 21:00. Any scored activity or one revised word counts it for the streak.
+- `POST /api/ask` — Curiosity Inbox (`inbox.py`): `{text}` adds a question (at most 4 waiting), `{remove: id}` takes one back.
+  The next edition has a private "You asked" card; it has its own evals (`--category you_asked`) and gives no score or streak.
 - Each scoring category gives 10 points; the better of two tries counts. A day keeps the categories it was scored on.
 - Answers to an older day change that day's score and count for today's streak.
 - A word joins the reader's list when they answer the vocabulary card. Up to 5 due words a day; missed +1 day, close +3, correct +7/14/30.
@@ -121,13 +123,14 @@ P5 (automation):
   (`timezone_schedule`): since 21 Dec 2026 (IST) the main run is 15:30 UTC (21:00 local) and the catch-up 17:00 UTC.
   The catch-up runs only if that date is not in `completed_runs` in `data/status.json`. `Persistent=false`, so a
   missed slot is not replayed at boot.
-- Flow: each category in turn (content, help, audio), then the 14-day cleanup.
+- Flow: each category in turn (content, help, audio), then one waiting question per reader, then the 14-day cleanup.
   Re-running a date never duplicates anything. Nothing is committed or pushed to git.
 - Privacy: this repo is public, so editions, answers and the word bank are never committed.
 - Alerts: `data/alerts.jsonl` holds one JSON line per alert; `data/status.json` holds the last run's step results,
   armed, the next run times and the unacknowledged count. Messages are scrubbed of tokens.
 
-Categories (`backend/readout/categories/`): vocabulary, story, puzzles, comic. Each is made, checked and scored on its own.
+Categories (`backend/readout/categories/`): vocabulary, story, puzzles, comic (on by default), and tech word, interview
+question, research paper (added from the profile). Each is made, checked and scored on its own.
 
 ```bash
 .venv/bin/python -m readout categories status                 # who needs what, spares, which models are approved

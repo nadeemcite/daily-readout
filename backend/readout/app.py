@@ -273,6 +273,26 @@ async def api_revise(request: Request) -> JSONResponse:
         _as_user, signed_in(request), lambda st, u: reader.revise(st, u, word_id, text))})
 
 
+@app.post("/api/ask")
+@_api
+async def api_ask(request: Request) -> JSONResponse:
+    """Curiosity Inbox: {text} adds a question for the next edition, {remove: id} takes one back."""
+    from . import inbox
+
+    data = await _json_body(request)
+    if not RESP_LIMIT.allow(client_ip(request)):
+        raise ApiError("too many requests, slow down", 429)
+    remove = _int(data["remove"]) if "remove" in data else None
+
+    def run(st: Any, u: dict[str, Any]) -> dict[str, Any]:
+        try:
+            inbox.remove(st, u["id"], remove) if remove is not None else inbox.add(st, u["id"], str(data.get("text") or ""))
+        except inbox.InboxError as e:
+            raise ApiError(str(e)) from None
+        return {k: v for k, v in inbox.page(st, u, None).items() if k != "answer"}
+    return JSONResponse({"ok": True, **await run_in_threadpool(_as_user, signed_in(request), run)})
+
+
 @app.get("/media/{day}/{category}/{name}")
 def media(day: str, category: str, name: str) -> Response:
     from .categories import CATEGORIES

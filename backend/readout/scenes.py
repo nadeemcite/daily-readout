@@ -21,7 +21,7 @@ ANIMATIONS = ("kv_cache", "steps", *SCENES_3D)
 SCENE_LABELS: dict[str, str] = {
     "kv_cache": "4-7 short tokens of an example sentence, in order",
     "attention": "4-7 words of a short example sentence, in order (the scene draws attention arcs between them)",
-    "vectors": "5-8 short example items that get embedded; the FIRST is the user's query, the next two are "
+    "vectors": "5-8 single everyday words that get embedded (like puppy, dog, kitten, car, pizza), never phrases; the FIRST is the user's query, the next two are "
                "its closest matches, the rest are unrelated",
     "chunks": "4-6 short names of pieces the input is split into (chunks, sections or tokens), in reading order",
     "agent_loop": "3-5 short tool names the agent can call (e.g. search, calendar, calculator)",

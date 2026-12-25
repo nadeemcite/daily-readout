@@ -1,15 +1,15 @@
-"""P2: word bank import + SR, picker rules, puzzles, LLM client, generator (retry/lite), /api/wish, auth, fonts.
+"""P2: word bank import + SR, puzzles, LLM client, auth, fonts.
 All fixtures are synthetic (the real word bank is personal and lives only in the DB)."""
 
 from __future__ import annotations
 
 import json
 import re
-from datetime import date, timedelta
+from datetime import date
 
 import pytest
 
-from readout import ROOT, auth, generator, llm, papers, picker, wordbank
+from readout import ROOT, auth, llm, papers, wordbank
 from readout.puzzles import PuzzleWord, build_puzzle, uses_word
 from readout.store import Store
 
@@ -35,9 +35,6 @@ LOG = """# Review log
 def st(tmp_path, monkeypatch):
     monkeypatch.setattr(llm, "CACHE_DIR", tmp_path / "cache")
     monkeypatch.setattr(llm, "LOG_FILE", tmp_path / "llm.jsonl")
-    monkeypatch.setattr(generator, "CONTENT_DIR", tmp_path / "editions")
-    (tmp_path / "editions").mkdir()
-    monkeypatch.setattr(generator, "_token_hash", lambda: "h" * 64)
     s = Store.open(f"sqlite:///{tmp_path / 'r.sqlite3'}")
     yield s
     s.close()
@@ -81,42 +78,6 @@ def test_record_result_wrong_word_comes_back_next_day(st):
 
 
 # ---------------------------------------------------------------- picker
-def test_pick_words_missed_first_then_most_overdue(st):
-    wordbank.import_bank(st, BANK, LOG)
-    st.run("UPDATE words SET last_result = 'missed' WHERE word = 'pithy'")
-    main, others = picker.pick_words(st, date(2026, 12, 18))
-    assert main.word == "pithy"
-    assert [o.word for o in others][:3] == ["quorum", "zenith", "lumen"]
-    assert len(others) == 4 and all(picker.is_puzzle_word(o.word) for o in others)
-
-
-def test_word_skipped_while_awaiting_grade(st):
-    wordbank.import_bank(st, BANK, LOG)
-    day = date(2026, 12, 18)
-    main, _ = picker.pick_words(st, day)
-    eid = st.insert("INSERT INTO editions (edition_date, edition_no, content) VALUES (?, 1, '{}')",
-                    ((day - timedelta(days=1)).isoformat(),))
-    st.run("INSERT INTO items (edition_id, section, kind, word_id, payload) VALUES (?, 'word_wall', 'word', ?, '{}')",
-           (eid, main.id))
-    nxt, _ = picker.pick_words(st, day)
-    assert nxt.word != main.word
-
-
-def test_future_dated_edition_word_and_term_not_reused(st):
-    # an edition made ahead of time for the 18th must not give its word/term to the 17th as well
-    wordbank.import_bank(st, BANK, LOG)
-    d17, d18 = date(2026, 12, 17), date(2026, 12, 18)
-    w18, _ = picker.pick_words(st, d18)
-    t18 = picker.pick_topic(st, d18)
-    eid = _edition(st, d18, tech_word={"topic": t18.id, "term": t18.term})
-    st.run("INSERT INTO items (edition_id, section, kind, word_id, payload) VALUES (?, 'word_wall', 'word', ?, '{}')",
-           (eid, w18.id))
-    w17, _ = picker.pick_words(st, d17)
-    t17 = picker.pick_topic(st, d17)
-    assert w17.word != w18.word
-    assert (t17.id, t17.term) != (t18.id, t18.term)
-
-
 def _edition(st, day, **items):
     eid = st.insert("INSERT INTO editions (edition_date, edition_no, content) VALUES (?, ?, '{}')",
                     (day.isoformat(), int(st.val("SELECT COUNT(*) FROM editions")) + 1))
@@ -124,29 +85,6 @@ def _edition(st, day, **items):
         st.run("INSERT INTO items (edition_id, section, kind, payload) VALUES (?, ?, 'x', ?)",
                (eid, section, json.dumps(payload)))
     return eid
-
-
-def test_topic_order_terms_and_revisit(st):
-    topics = picker.load_topics()
-    d0 = date(2026, 12, 10)
-    t = picker.pick_topic(st, d0)
-    assert (t.id, t.term, t.revisit) == (topics[0]["id"], topics[0]["terms"][0]["term"], False)
-    _edition(st, d0, tech_word={"topic": t.id, "term": t.term}, interview={"topic": t.id, "angle": t.angle})
-    t1 = picker.pick_topic(st, d0 + timedelta(days=1))
-    assert t1.id == topics[1]["id"]
-    # weak Arena score (< 3/5) on day 0 -> that topic comes back 3 days later, as a revisit
-    iid = st.val("SELECT id FROM items WHERE section = 'interview'")
-    st.run("INSERT INTO responses (edition_id, item_id, answer, score, max_score, user_id) VALUES (1, ?, '{}', 1, 5, (SELECT id FROM users WHERE is_owner = 1))", (iid,))
-    t3 = picker.pick_topic(st, d0 + timedelta(days=3))
-    assert t3.id == topics[0]["id"] and t3.revisit and t3.term != t.term
-
-
-def test_paper_flashback_runs_in_folder_order(st):
-    assert picker.pick_paper(st, date(2026, 12, 18)).no == 1
-    _edition(st, date(2026, 12, 17), flashback={"series_no": 20})
-    p = picker.pick_paper(st, date(2026, 12, 18))
-    assert p.no == 21 and p.folder.startswith("021_") and p.link.endswith("/tree/main/" + p.folder)
-    assert papers.next_paper(100).no == 1
 
 
 def test_papers_parse_numbers_from_folders():
@@ -157,36 +95,8 @@ def test_papers_parse_numbers_from_folders():
         papers.parse(["001_word2vec", "003_x"], readme)
 
 
-def test_theme_by_weekday():
-    assert picker.theme_for(date(2026, 12, 14)) == "AI news"  # Monday
-    assert picker.theme_for(date(2026, 12, 18)) == picker.THEMES[4]
-
-
 def _wish(st, text, added, priority="normal"):
     return st.insert("INSERT INTO wishes (text, priority, added_at) VALUES (?, ?, ?)", (text, priority, added))
-
-
-def test_wish_rules(st):
-    day = date(2026, 12, 18)
-    _wish(st, "How do volcanoes work?", "2026-12-18 03:00:00")  # added today (local) -> not yet
-    assert picker.pick_wish(st, day) == (None, 1)
-    old = _wish(st, "Why is the sky blue?", "2026-12-10 03:00:00")
-    _wish(st, "What is a black hole?", "2026-12-12 03:00:00")
-    w, after = picker.pick_wish(st, day)
-    assert w.id == old and after == 2  # oldest first
-    hi = _wish(st, "How do bees talk?", "2026-12-15 03:00:00", "high")
-    assert picker.pick_wish(st, day)[0].id == hi  # high priority first
-    # a wish used yesterday -> skip today (at most 1 per ~3 days) unless a high one waits
-    eid = _edition(st, day - timedelta(days=1))
-    st.run("UPDATE wishes SET status = 'used', used_in_edition = ? WHERE id = ?", (eid, hi))
-    assert picker.pick_wish(st, day)[0] is None
-    assert picker.pick_wish(st, day + timedelta(days=2))[0].id == old
-
-
-def test_wish_placement():
-    assert picker.wish_placement("Tell me the story of the Taj Mahal") == "story"
-    assert picker.wish_placement("What is a KV cache really?") == "tech_word"
-    assert picker.wish_placement("Why do cats purr?") == "feature"
 
 
 # ---------------------------------------------------------------- puzzles
@@ -208,49 +118,13 @@ def test_build_puzzle_deterministic_and_valid():
 
 
 # ---------------------------------------------------------------- LLM client
-def _story(word):
-    s = f"Today the word {word} made everyone smile."
-    return " ".join([s] * 23)
-
-
 class Fake:
-    """Answers writer/clue prompts with valid JSON (or junk for the first `bad` calls)."""
-
-    def __init__(self, bad=0, new_word="gossamer"):
-        self.calls, self.bad, self.new_word = [], bad, new_word
+    def __init__(self):
+        self.calls = []
 
     def __call__(self, body):
         self.calls.append(body)
-        user = body["messages"][1]["content"]
-        if len(self.calls) <= self.bad:
-            return {"message": {"content": '{"headline": 1}'}, "prompt_eval_count": 10, "eval_count": 5}
-        if "A reader taps a word" in user:
-            words = re.findall(r"^- (.+)$", user.split("Words:\n", 1)[1], re.M)
-            out = {"words": [{"word": w, "pos": "noun", "meaning": "what it means in the story"} for w in words]}
-        elif "For each word below" in user:
-            words = re.findall(r'^- "([^"]+)"', user, re.M)
-            out = {"words": [{"word": w, "clue": "a short clue", "meaning": "plain meaning here",
-                              "sentence_a": f"She used {w} well.", "sentence_b": f"We saw {w} at noon."} for w in words]}
-        else:
-            m = re.search(r'English word of the day: "([^"]+)"', user)
-            word = m.group(1) if m else self.new_word
-            out = {
-                "headline": "A big day", "forecast": "Sunny with words",
-                "word": {"word": word, "part_of_speech": "noun", "ipa": "/x/", "say_it": "x", "meaning": "a thing",
-                         "hinglish_hint": "ek cheez", "examples": [f"One {word}.", f"Two {word}."],
-                         "synonyms": [], "opposites": [], "sentence_prompt": "Write one!"},
-                "tech": {"expansion": "full name", "one_liner": "it does a thing", "analogy": "like a shelf",
-                         "interview_line": "it is fast", "steps": [{"label": f"S{i}", "caption": "c"} for i in range(3)],
-                         "tokens": ["The", "cat", "sat", "down"], "facts": []},
-                "interview": {"question": "Why?", "hint": "think", "model_answer": ["a", "b", "c"]},
-                "story": {"title": "T", "text": _story(word), "speak": _story(word), "tricky_words": ["Smile"]},
-                "comic": {"title": "C", "panels": [{"scene": "park", "lines": [{"who": "pixel", "text": f"Hi {word}"}],
-                                                    "mood": {"pixel": "happy"}}] * 3},
-                "flashback": {"authors": "A. Author", "paragraph": "It mattered.", "fun_fact": "True fact."},
-                "asked": ({"title": "Answer", "paragraphs": ["one", "two"], "fun_fact": "f"}
-                          if "asked: a reader asked" in user else None),
-            }
-        return {"message": {"content": json.dumps(out)}, "prompt_eval_count": 100, "eval_count": 50, "done_reason": "stop"}
+        return {"message": {"content": '{"words": []}'}, "prompt_eval_count": 100, "eval_count": 50, "done_reason": "stop"}
 
 
 def test_chat_json_cache_logging_and_length(st):
@@ -269,86 +143,6 @@ def test_chat_json_cache_logging_and_length(st):
 
 
 # ---------------------------------------------------------------- generator
-def test_generate_full_edition_persists_everything(st):
-    wordbank.import_bank(st, BANK, LOG)
-    wid = _wish(st, "Why do cats purr?", "2026-12-10 03:00:00")
-    fake = Fake()
-    r = generator.generate(date(2026, 12, 18), store=st, transport=fake)
-    ed = r.edition
-    assert ed.kind == "regular" and r.model == "deepseek-v4.1-flash" and len(fake.calls) == 3  # writer, clues, glossary
-    assert ed.read_aloud.glossary and all(g.meaning for g in ed.read_aloud.glossary.values())
-    assert ed.word_wall.word == "quorum" and ed.word_wall.source == "lafzi"
-    assert ed.asked and ed.asked.placement == "feature" and ed.curiosity.queued == 0
-    assert ed.flashback.series_no == 1 and ed.tech_word.animation == "attention"  # P4: topic scene
-    assert st.val("SELECT status FROM wishes WHERE id = ?", (wid,)) == "used"
-    sections = {r["section"] for r in st.all("SELECT section FROM items")}
-    assert {"word_wall", "puzzle", "flashback", "tech_word", "interview", "read_aloud", "comic"} <= sections
-    assert json.loads(r.path.read_text())["date"] == "2026-12-18"
-    with pytest.raises(generator.GenerationError):
-        generator.generate(date(2026, 12, 18), store=st, transport=fake)
-    r2 = generator.generate(date(2026, 12, 18), store=st, transport=fake, force=True)  # cached: no new calls
-    assert len(fake.calls) == 3 and r2.edition.word_wall.word == "quorum"
-    assert st.val("SELECT COUNT(*) FROM editions") == 1
-
-
-def test_generate_retries_once_with_next_model(st):
-    wordbank.import_bank(st, BANK, LOG)
-    fake = Fake(bad=1)
-    r = generator.generate(date(2026, 12, 18), store=st, transport=fake)
-    assert r.edition.kind == "regular" and r.model == "kimi-k3"
-    assert [c["model"] for c in fake.calls[:2]] == ["deepseek-v4.1-flash", "kimi-k3"]
-    assert "rejected" in fake.calls[1]["messages"][1]["content"]
-
-
-def test_generate_third_try_goes_back_to_first_model(st):
-    wordbank.import_bank(st, BANK, LOG)
-    fake = Fake(bad=2)
-    r = generator.generate(date(2026, 12, 18), store=st, transport=fake)
-    assert r.edition.kind == "regular" and r.model == "deepseek-v4.1-flash"
-    assert [c["model"] for c in fake.calls[:3]] == ["deepseek-v4.1-flash", "kimi-k3", "deepseek-v4.1-flash"]
-
-
-def test_generate_trims_overlong_lists_without_a_retry(st):
-    wordbank.import_bank(st, BANK, LOG)
-    fake = Fake()
-
-    def chatty(body):
-        r = fake(body)
-        out = json.loads(r["message"]["content"])
-        if "tech" in out:
-            out["tech"]["facts"] = ["a", "b", "c", "d"]
-            out["word"]["opposites"] = ["a", "b", "c", "d"]
-            r["message"]["content"] = json.dumps(out)
-        return r
-
-    r = generator.generate(date(2026, 12, 18), store=st, transport=chatty)
-    assert r.edition.kind == "regular" and len(fake.calls) == 3
-    assert r.edition.tech_word.facts == ["a", "b", "c"] and r.edition.word_wall.opposites == ["a", "b", "c"]
-
-
-def test_generate_falls_back_to_lite_and_keeps_wish(st):
-    wordbank.import_bank(st, BANK, LOG)
-    wid = _wish(st, "Why do cats purr?", "2026-12-10 03:00:00")
-    fake = Fake(bad=99)
-    r = generator.generate(date(2026, 12, 18), store=st, transport=fake)
-    ed = r.edition
-    assert ed.kind == "lite" and r.model is None and len(fake.calls) == 3  # first try + two retries
-    assert ed.tech_word is None and ed.read_aloud is None and ed.comic is None
-    assert ed.curiosity.queued == 1 and st.val("SELECT status FROM wishes WHERE id = ?", (wid,)) == "queued"
-    assert ed.puzzle.quiz and ed.flashback
-
-
-def test_generate_new_word_when_nothing_due(st):
-    fake = Fake(new_word="gossamer")
-    st.run("INSERT INTO words (word, meaning, due_date) VALUES ('lumen', 'light', '2027-01-30')")
-    for w in ("quorum", "zenith", "pithy", "candor"):
-        st.run("INSERT INTO words (word, meaning, due_date) VALUES (?, 'm', '2027-02-01')", (w,))
-    r = generator.generate(date(2026, 12, 18), store=st, transport=fake)
-    assert r.edition.word_wall.word == "gossamer" and r.edition.word_wall.source == "new"
-    row = st.one("SELECT source, due_date FROM words WHERE word = 'gossamer'")
-    assert row["source"] == "new" and str(row["due_date"]) == "2026-12-19"
-
-
 # ---------------------------------------------------------------- API + auth
 
 

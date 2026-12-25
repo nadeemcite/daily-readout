@@ -146,14 +146,14 @@ def test_glossary_make(tmp_path, monkeypatch):
     monkeypatch.setattr(llm, "CACHE_DIR", tmp_path / "llm-cache")
     ed = load_edition(SAMPLE)
     calls = []
-    g = glossary.make(ed, day=ed.date, transport=_gloss_transport(calls), models=["m1", "m2"])
+    g = glossary.make_for_text(ed.read_aloud.text, day=ed.date, transport=_gloss_transport(calls), models=["m1", "m2"])
     assert len(calls) == 1 and set(g) == set(story_words(ed.read_aloud.text))
     # too many words missing -> retry with the next model, then GenerationError
-    from readout.generator import GenerationError
+    from readout.modelcall import GenerationError
 
     calls.clear()
     with pytest.raises(GenerationError):
-        glossary.make(ed, day=ed.date, transport=_gloss_transport(calls, drop=40), models=["m3", "m4"])
+        glossary.make_for_text(ed.read_aloud.text, day=ed.date, transport=_gloss_transport(calls, drop=40), models=["m3", "m4"])
     assert [c["model"] for c in calls] == ["m3", "m4"]  # first model, then ONE retry
 
 

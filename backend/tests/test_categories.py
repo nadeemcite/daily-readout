@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from readout import daily, llm, modelcall
-from readout.categories import CATEGORIES, DEFAULTS, LANGS, evals, run
+from readout.categories import CATEGORIES, DEFAULTS, LANGS, evals, run, WRITTEN
 from readout.categories.base import check_language
 from readout.categories.story import Help as StoryHelp
 from readout.categories.vocabulary import Help as VocabHelp
@@ -39,9 +39,19 @@ class Models:
     def _reply(self, user, system):
         if "editor who reviews" in system:
             return "editor", self.verdicts.pop(0) if self.verdicts else GOOD
+        if "whether a learning app" in system or "decide whether" in system:
+            return "screen", {"ok": "BADWORD" not in user, "reason": "r"}
         if "learning English by explaining" in system:
             lang = next(k for k, v in LANGS.items() if v in user)
             t = HELP_TEXT[lang]
+            if user.startswith("Tech term:"):
+                return "help", {"meaning": t, "analogy": t}
+            if user.startswith("Interview question:"):
+                return "help", {"question": t, "hint": t}
+            if user.startswith("Paper:"):
+                return "help", {"gist": t}
+            if user.startswith("Question:"):
+                return "help", {"answer": t}
             if user.startswith("Word:"):
                 return "help", {"meaning": t, "hint": t, "examples": [t, t]}
             if user.startswith("Story:"):
@@ -67,6 +77,19 @@ class Models:
             w = re.search(r'day: "(\w+)"', user).group(1)
             panel = {"scene": "park", "lines": [{"who": "pixel", "text": f"So {w}!"}]}
             return "comic", {"plan": "p", "title": f"Joke {len(self.calls)}", "panels": [panel] * 3}
+        if user.startswith("Explain the tech term"):
+            q = {"q": "Why?", "right": "to go faster", "wrong": ["to go slower", "to sing"], "why": "It saves work."}
+            return "tech_word", {"expansion": "a thing", "one_liner": "It is a thing.", "analogy": "Like a shelf.",
+                                 "in_a_sentence": "We use it.", "labels": ["one", "two", "three", "four"],
+                                 "steps": [{"label": "Start", "caption": "It starts."}] * 6, "questions": [q, q]}
+        if user.startswith("Write one AI engineer"):
+            return "interview", {"question": "A bot is slow. What do you check first?", "difficulty": "easy", "hint": "Measure it.",
+                                 "model_answer": ["Measure where the time goes first.", "SECRET cache the repeated work.",
+                                                  "Use a smaller model for easy calls."]}
+        if user.startswith("Tell the story of this"):
+            return "research_paper", {k: " ".join(["easy"] * 30) for k in ("problem", "idea", "impact")} | {"fun_fact": "True."}
+        if user.startswith("A reader asked this"):
+            return "you_asked", {"title": "Salt!", "paragraphs": [" ".join(["salt"] * 35)] * 2, "fun_fact": None}
         assert user.startswith("A reader taps a word")
         words = re.findall(r"^- (.+)$", user, re.M)
         return "glossary", {"words": [{"word": w, "pos": "noun", "meaning": "something here"} for w in words]}
@@ -254,10 +277,10 @@ def test_only_approved_models_are_used(tmp_path, monkeypatch):
     assert evals.approved(cat, ["m"]) == []
 
 
-@pytest.mark.parametrize("key", CATEGORIES)
+@pytest.mark.parametrize("key", WRITTEN)
 def test_the_live_setup_has_passed_its_evals(key):
     """Fails when a prompt, setting or model changed without `readout categories evals --approve`."""
-    cat = CATEGORIES[key]
+    cat = WRITTEN[key]
     assert evals.approved(cat, run.settings(key)["models"])
     for lang in LANGS:
         assert evals.approved(cat, run.settings("help")["models"][lang], lang), lang

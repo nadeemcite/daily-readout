@@ -1,10 +1,4 @@
-"""Read-Aloud glossary: what every story word means *in that story*, for the tap-a-word tooltip.
-
-ONE strict-JSON model call per edition (temperature 0), made at generation time right after the
-story is written. It is never fatal: an edition without a glossary still plays each word's audio,
-and the tooltip says the meaning isn't ready. `readout glossary` backfills older editions (DB row +
-content JSON, like `readout animate`).
-"""
+"""Story glossary: what every story word means *in that story*, for the tap-a-word tooltip. One model call per story."""
 
 from __future__ import annotations
 
@@ -15,9 +9,18 @@ from pydantic import Field
 
 from . import llm
 from .config import load_config
-from .schema import Edition, GlossEntry, Strict
+from .modelcall import Attempts, ask
+from .schema import GlossEntry, Strict
 from .speech import story_words
 
+SYSTEM = (
+    "You write content for 'Daily Reader', a colorful kids-newspaper-style daily "
+    "edition shared by many readers: adults (many from India) improving their English vocabulary and "
+    "preparing for AI/ML engineering interviews. Talk to the reader as 'you'; never name, describe or "
+    "invent a specific real reader. Voice: playful, warm, clear, simple English; Hinglish in Roman script "
+    "where asked. Facts must be accurate; never invent numbers, dates or quotes you are unsure of. "
+    "Reply with ONE JSON object that matches the given JSON schema exactly; no markdown, no extra keys."
+)
 MIN_COVERAGE = 0.95  # a few missing words are fine; the tooltip still plays the audio
 
 
@@ -44,19 +47,8 @@ def prompt(text: str, words: list[str]) -> str:
     )
 
 
-def make(ed: Edition, *, day: date, store: Any = None, models: list[str] | None = None, attempts: Any = None,
-         transport: llm.Transport | None = None) -> dict[str, GlossEntry]:
-    """Glossary for the edition's story (raises GenerationError if no model gives a usable one)."""
-    if ed.read_aloud is None:
-        return {}
-    return make_for_text(ed.read_aloud.text, day=day, store=store, models=models, attempts=attempts,
-                         transport=transport)
-
-
 def make_for_text(text: str, *, day: date, store: Any = None, models: list[str] | None = None, attempts: Any = None,
                   transport: llm.Transport | None = None) -> dict[str, GlossEntry]:
-    from .generator import Attempts, _ask
-
     words = story_words(text)
     if models is None:
         cfg = load_config().get("llm", {})
@@ -68,7 +60,7 @@ def make_for_text(text: str, *, day: date, store: Any = None, models: list[str] 
         if len(missing) > len(words) * (1 - MIN_COVERAGE):
             raise ValueError(f"meanings are missing for: {missing[:20]}")
 
-    out, _ = _ask(GlossOut, prompt(text, list(words.values())), purpose="glossary", temperature=0.0,
+    out, _ = ask(GlossOut, prompt(text, list(words.values())), system=SYSTEM, purpose="glossary", temperature=0.0,
                   max_tokens=int(load_config().get("llm", {}).get("glossary_max_tokens", 7000)), day=day,
                   store=store, models=models, check=check, attempts=attempts or Attempts(), transport=transport)
     gloss: dict[str, GlossEntry] = {}
@@ -77,9 +69,3 @@ def make_for_text(text: str, *, day: date, store: Any = None, models: list[str] 
         if k in words and k not in gloss and x.meaning.strip():
             gloss[k] = GlossEntry(pos=x.pos.strip().lower() or "word", meaning=x.meaning.strip())
     return gloss
-
-
-def with_glossary(ed: Edition, gloss: dict[str, GlossEntry]) -> Edition:
-    d = ed.model_dump(mode="json", exclude_none=True)
-    d["read_aloud"]["glossary"] = {k: v.model_dump() for k, v in gloss.items()}
-    return Edition.model_validate(d)
