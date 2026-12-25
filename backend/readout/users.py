@@ -1,10 +1,10 @@
-"""Users (restructure Phase 2): anyone with a verified Google account gets their own space.
+"""Users: anyone with a verified Google account gets their own space.
 
-- The **owner** (env READOUT_OWNER_EMAIL, default auth.DEFAULT_ALLOWED) keeps the owner-only features:
-  wishes and Lafzi spaced repetition. All rows that existed before
+- Everyone reads the same shared content; their help language, categories, answers, streak, score and revision list
+  are theirs.
+- The **owner** (env READOUT_OWNER_EMAIL, default auth.DEFAULT_ALLOWED) has no usage caps. Rows from before
   multi-user (user_id NULL) belong to the owner: `ensure_owner` moves them, right after migrating.
-- Everyone else answers the same shared edition; their answers, streaks, badges and profile are theirs.
-- Usage caps (non-owners only): recordings, model-graded answers and on-demand audio per day.
+- Usage caps (everyone else): recordings, model-graded answers and on-demand audio per day.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ def _public(row: dict[str, Any] | None) -> dict[str, Any] | None:
     if not row:
         return None
     return {"id": int(row["id"]), "email": row["email"], "name": row.get("name"), "username": row.get("username"),
-            "avatar": row.get("avatar"), "is_owner": bool(int(row.get("is_owner") or 0))}
+            "avatar": row.get("avatar"), "is_owner": bool(int(row.get("is_owner") or 0)), "help_lang": row.get("help_lang")}
 
 
 def by_email(st: Store, email: str) -> dict[str, Any] | None:
@@ -113,9 +113,11 @@ def owner_id(st: Store) -> int:
 
 
 def update_profile(st: Store, uid: int, data: dict[str, Any]) -> dict[str, Any]:
-    """Editable: display name, @username. Email and avatar come from Google."""
-    if set(data) - {"name", "username"}:
-        raise UserError("only name and username can be changed")
+    """Editable: display name, @username, help language, categories. Email and avatar come from Google."""
+    from .categories import LANGS
+
+    if set(data) - {"name", "username", "help_lang", "categories"}:
+        raise UserError("only name, username, help language and categories can be changed")
     sets, params = [], []
     if "name" in data:
         nm = " ".join(str(data["name"] or "").split())
@@ -134,10 +136,30 @@ def update_profile(st: Store, uid: int, data: dict[str, Any]) -> dict[str, Any]:
             raise UserError("that username is taken", 409)
         sets.append("username = ?")
         params.append(un)
+    if "help_lang" in data:
+        if data["help_lang"] not in ("none", *LANGS):
+            raise UserError("unknown help language")
+        sets.append("help_lang = ?")
+        params.append(data["help_lang"])
+    if "categories" in data:
+        _set_categories(st, uid, data["categories"])
     if sets:
         st.run(f"UPDATE users SET {', '.join(sets)} WHERE id = ?", (*params, uid))  # noqa: S608
-        st.commit()
+    st.commit()
     return by_id(st, uid)  # type: ignore[return-value]
+
+
+def _set_categories(st: Store, uid: int, keys: Any) -> None:
+    """One scoring category must stay on. The default set is stored as no rows. Doesn't commit."""
+    from .categories import CATEGORIES, DEFAULTS
+
+    if not isinstance(keys, list) or any(k not in CATEGORIES for k in keys):
+        raise UserError("unknown category")
+    if not any(CATEGORIES[k].scored for k in keys):
+        raise UserError("keep at least one category that gives a score")
+    st.run("DELETE FROM user_categories WHERE user_id = ?", (uid,))
+    for k in () if set(keys) == set(DEFAULTS) else dict.fromkeys(keys):
+        st.run("INSERT INTO user_categories (user_id, category) VALUES (?, ?)", (uid, k))
 
 
 # ---------------------------------------------------------------- usage caps

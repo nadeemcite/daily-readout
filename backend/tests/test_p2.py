@@ -350,39 +350,6 @@ def test_generate_new_word_when_nothing_due(st):
 
 
 # ---------------------------------------------------------------- API + auth
-@pytest.fixture
-def client(monkeypatch):
-    from fastapi.testclient import TestClient
-
-    from readout import app as appmod
-
-    saved = []
-    monkeypatch.setattr(appmod, "save_wish", lambda text, prio: saved.append((text, prio)) or len(saved))
-    monkeypatch.setattr(appmod, "limiter", appmod.RateLimiter())
-    from conftest import AUTH
-
-    c = TestClient(appmod.app, headers=AUTH)
-    c.saved = saved
-    return c
-
-
-def test_api_wish_validates_and_saves(client):
-    r = client.post("/api/wish", json={"text": "  How do   volcanoes work? ", "priority": "high"})
-    assert r.status_code == 201 and r.json() == {"ok": True, "queued": 1}
-    assert client.saved == [("How do volcanoes work?", "high")]
-    assert client.post("/api/wish", json={"text": "hi"}).status_code == 400
-    assert client.post("/api/wish", json={"text": "x" * 281}).status_code == 400
-    assert client.post("/api/wish", json={"text": "fine wish", "priority": "urgent"}).status_code == 400
-    assert client.post("/api/wish", content=b"x" * 5000, headers={"content-type": "application/json"}).status_code == 413
-    r = client.post("/api/wish", data={"text": "form wish works", "priority": "normal"})
-    assert r.status_code == 201 and len(client.saved) == 2
-
-
-def test_api_wish_rate_limit_per_client(client):
-    h = {"cf-connecting-ip": "203.0.113.9"}
-    codes = [client.post("/api/wish", json={"text": f"wish number {i}"}, headers=h).status_code for i in range(6)]
-    assert codes == [201] * 5 + [429]
-    assert client.post("/api/wish", json={"text": "other client"}, headers={"cf-connecting-ip": "198.51.100.1"}).status_code == 201
 
 
 def test_rate_limiter_window_expires():

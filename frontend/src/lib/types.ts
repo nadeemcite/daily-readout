@@ -1,4 +1,4 @@
-// Shapes of the FastAPI JSON (backend/readout/schema.py + api.py). Only what the page reads.
+// Shapes of the FastAPI JSON (backend/readout/reader.py, revision.py, categories/). Only what the page reads.
 
 export type Mood = "happy" | "proud" | "worried" | "shocked" | "smug";
 export type Who = "pixel" | "zara";
@@ -8,7 +8,6 @@ export interface FillBlank { type: "blank"; q: string; answer: string; accept: s
 export type Question = MCQ | FillBlank;
 
 export interface SpotWrong { sentence: string; wrong: string; fix: string; why: string }
-export interface TechStep { label: string; caption: string }
 export interface GlossEntry { pos: string; meaning: string }
 
 export interface Panel {
@@ -22,67 +21,53 @@ export interface Panel {
   actor?: Who;
 }
 
-export interface Edition {
-  date: string;
-  kind: "regular" | "lite";
-  masthead: { edition_no: number; tagline: string; forecast: string; headline: string };
-  word_wall: {
-    word: string; part_of_speech: string; ipa: string; say_it: string; meaning: string; hinglish_hint: string;
-    examples: string[]; synonyms: string[]; opposites: string[]; illustration: string;
-    source: "lafzi" | "new"; overdue_days: number; sentence_prompt: string;
-  };
-  tech_word?: {
-    term: string; expansion: string; one_liner: string; analogy: string; interview_line: string;
-    animation: string; tokens: string[]; steps: TechStep[]; facts: string[];
-  };
-  interview?: { topic: string; difficulty: "easy" | "medium" | "hard"; question: string; hint: string; model_answer_count: number };
-  read_aloud?: { title: string; kind: "story" | "news"; text: string; tricky_words: string[]; glossary: Record<string, GlossEntry> };
-  puzzle: { word_search: { word: string; clue: string }[]; grid_size: number; quiz: Question[]; spot_the_wrong_word: SpotWrong[] };
-  comic?: { title: string; panels: Panel[] };
-  flashback: { series_no: number; paper: string; authors: string; year: number; paragraph: string; link: string; fun_fact: string };
-  asked?: { wish: string; placement: "feature" | "tech_word" | "story"; title?: string; paragraphs: string[]; fun_fact?: string };
-  curiosity: { queued: number };
-}
-
+export interface WordHelp { word: string; meaning: string }
 export interface ReadAudio { src: string; sentences: [number, number][]; sentenceOf: number[]; weights: number[]; broken?: boolean }
+export interface Media { clips: Record<string, string>; say: Record<string, string>; read: ReadAudio | null }
 
-export interface EditionPayload {
-  ok: true;
-  edition: Edition;
-  stored: boolean;
-  max: Record<string, number>;
-  grid: string[][];
-  words: string[];
-  media: { read: ReadAudio | null; clips: Record<string, string> };
-  say: Record<string, string>;
-  gloss: Record<string, GlossEntry>;
-}
-
-export interface StoredResponse {
-  score: number | null; max: number | null; result: "missed" | "close" | "correct" | null;
+export interface Stored {
+  score: number; result: "missed" | "close" | "correct" | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  feedback: any; answer: any; graded_by: string | null; model_answer?: string[];
+  answer: any; feedback: any; grader: string | null;
 }
 
-export interface Streak { current: number | null; best: number | null; yesterday: { score: number; max: number } | null }
-
-export interface StatePayload {
-  ok: true; date: string; stored: boolean; max: Record<string, number>;
-  responses: Record<string, StoredResponse>;
-  submitted: Summary | null;
-  streak: Streak;
+interface CardOf<K extends string, C, H> {
+  key: K; name: string; scored: boolean; id: number; content: C; help: H | null;
+  parts: Record<string, number>; media: Media; answers: Record<string, Stored>;
 }
+export type VocabularyCard = CardOf<"vocabulary", {
+  word: string; part_of_speech: string; ipa: string; say_it: string; meaning: string; examples: string[];
+  synonyms: string[]; opposites: string[]; sentence_prompt: string;
+}, { meaning: string; hint: string; examples: string[] }>;
+export type StoryCard = CardOf<"story", {
+  title: string; text: string; tricky_words: string[]; glossary: Record<string, GlossEntry>;
+}, { gist: string; tricky_words: WordHelp[] }>;
+export type PuzzlesCard = CardOf<"puzzles", {
+  word_search: { word: string; clue: string }[]; grid_size: number; quiz: Question[]; spot_the_wrong_word: SpotWrong[];
+  grid: string[][]; words: string[];
+}, { words: WordHelp[] }>;
+export type ComicCard = CardOf<"comic", { title: string; word: string; panels: Panel[] }, { joke: string }>;
+export type Card = VocabularyCard | StoryCard | PuzzlesCard | ComicCard;
+export interface NoCard { key: string; name: string; scored: boolean; id: null } // not made for that day
 
-export interface Summary {
-  date?: string; score: number; max: number; pct: number; badges: string[];
-  streak: number | null; best_streak?: number | null; stored: boolean;
-  words?: { correct: number; close: number; missed: number };
+export type Lang = "none" | "hinglish" | "hindi" | "thai";
+export interface User {
+  id: number; email: string; name: string | null; username: string | null; avatar: string | null; is_owner: boolean; help_lang: Lang | null;
 }
+export interface Streak { current: number; today: boolean; best: number }
+export interface Score { score: number; max: number; categories: Record<string, [number, number]> }
+export interface DayItem { day: string; done: boolean; score: number | null; max: number | null }
+export interface RevisionWord { id: number; meaning: string; sentence: string | null; help: string | null; first: string; letters: number }
 
-export interface User { id: number; email: string; name: string | null; username: string | null; avatar: string | null; is_owner: boolean }
+export interface HomePayload {
+  ok: true; user: User; today: string | null; day: string | null; streak: Streak; cards: (Card | NoCard)[]; days: DayItem[];
+  score: Score | null; revision: { cards: RevisionWord[]; waiting: number; total: number };
+}
+export interface AnswerReply extends Stored { ok: true; max: number; best: number; day_score: Score; streak: Streak }
+export interface ReviseReply {
+  ok: true; result: "missed" | "close" | "correct"; word: string; meaning: string; examples: string[]; days: number; streak: Streak;
+}
 export interface MePayload {
   ok: true; user: User; usage: Record<string, number>; caps: Record<string, number>;
-  features: { wishes: boolean; word_bank: boolean };
+  categories: { key: string; name: string; scored: boolean; on: boolean }[];
 }
-
-export interface EditionListItem { date: string; kind: string; no: number; headline: string; word: string; term: string; stored: boolean }

@@ -18,28 +18,16 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from urllib.parse import quote
 
+from .revision import next_review
 from .store import Store, as_date
 
 REPO = "nadyth/my-lab"
 FOLDER = "20_Learning/Improve English/Improve English Resources"
 FILES = ("word-bank.md", "review-log.md")
-CORRECT_STEPS = (7, 14, 30)
 RESULTS = ("missed", "close", "correct")
 
 
 # ---------------------------------------------------------------- spaced repetition
-def next_review(stage: int, result: str) -> tuple[int, int]:
-    """(new_stage, interval_days). stage = how many correct steps in a row (0..3)."""
-    if result == "missed":
-        return 0, 1
-    if result == "close":
-        return stage, 3
-    if result == "correct":
-        stage = min(stage + 1, len(CORRECT_STEPS))
-        return stage, CORRECT_STEPS[stage - 1]
-    raise ValueError(f"unknown result {result!r}")
-
-
 def record_result(st: Store, word_id: int, result: str, on: date, note: str | None = None) -> date:
     """Apply a graded result (P3 calls this) and return the new due date. Commits."""
     w = st.one("SELECT stage, times_seen, times_correct FROM words WHERE id = ?", (word_id,))

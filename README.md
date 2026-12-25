@@ -1,13 +1,13 @@
 # Daily Reader
 
-Daily kids-newspaper-style reading edition. (The repo, services and URL still use the old name, "readout".) See `Plan.md`, `docs/workflow.md` and `docs/restructure-plan.md`.
+A small page of English to read, listen to, learn from and play with, every day. Help notes come in Hinglish, Hindi or Thai. (The repo, services and URL still use the old name, "readout".) See `Plan.md`, `docs/workflow.md` and `docs/restructure-plan.md`.
 
 ## Layout (since the restructure)
 
-- `frontend/`: Next.js app (archive `/`, edition `/e/<date>`, `/profile`). `npm run dev` with `BACKEND_URL=http://127.0.0.1:<api port>`.
+- `frontend/`: Next.js app (today `/`, an older day `/d/<date>`, `/profile`). `npm run dev` with `BACKEND_URL=http://127.0.0.1:<api port>`.
 - `backend/`: FastAPI JSON API, sign-in, grading, the nightly generator. **All `readout` commands below run from `backend/`.**
 - Multi-user: any Google account can sign in. Each reader's answers, scores, streak and profile (name + `@username`)
-  are their own. Wishes and the word bank are owner-only for now. Non-owners have daily caps
+  and list of words to revise are their own. Non-owners have daily caps
   (`users.daily_caps` in `backend/config.yaml`).
 
 ## Deploy
@@ -36,24 +36,21 @@ Rollback to the pre-restructure app: `systemctl --user disable --now readout-doc
 .venv/bin/python -m readout serve    # the API alone, on http://127.0.0.1:8410/
 ```
 
-P2 (generator):
+Other commands:
 
 ```bash
 .venv/bin/python -m readout wordbank-import   # one-time, idempotent: word bank -> DB (never into git)
 .venv/bin/python -m readout papers-sync       # refresh content/papers.json from research-papers
-.venv/bin/python -m readout generate          # today's edition: pick -> Ollama Cloud -> validate -> publish -> audio
-                                              #   --date YYYY-MM-DD  --force  --lite  --no-audio
 .venv/bin/python -m readout usage             # LLM calls / tokens / cost for a day
 .venv/bin/python -m readout edition-token     # create readout_edition_token in Secret Manager (value never shown)
 ```
 
-`POST /api/wish` (`{"text": "...", "priority": "normal|high"}`) queues a Curiosity Inbox wish:
-3–280 chars, 5 per 10 min / 20 per day per IP. Generated editions are gitignored (only the sample is tracked).
+`generator.py`, `picker.py`, `papers.py`, `scenes.py` and the `editions`/`items`/`responses`/`wishes` tables belong to the old
+one-page edition. Nothing runs them now; stage 4 of the replan reuses their prompts and rules, then they go.
 
-P3 (auth, answers, grading, score):
+Auth, answers, grading, score:
 
 ```bash
-.venv/bin/python -m readout link --date YYYY-MM-DD               # clean edition URL (tokens never go in URLs)
 docker compose build api && systemctl --user restart readout-docker  # after code changes (127.0.0.1:8410)
 ```
 
@@ -72,23 +69,26 @@ signed-in session, except `/healthz`, `/assets/`, `/favicon.ico`, `/robots.txt`,
   Signing key: env `READOUT_SESSION_SECRET`, else `readout_edition_token`, else derived from the client secret;
   with none, nobody is signed in.
 - The old `?t=` link login is removed. Local scripts may still send `X-Readout-Token`; bad tokens are rate
-  limited. Cross-site POSTs are refused. There is no time lock: once signed in, every edition opens at any hour.
+  limited. Cross-site POSTs are refused. There is no time lock: once signed in, every open day can be read at any hour.
 
-API (all JSON, ≤16 KB):
-- `GET /api/state?date=` — stored answers and grades, submit summary, live streak and yesterday's score.
-- `POST /api/response {date, key, answer}` — one row per edition item (upsert). `key` is one of `word`/`interview`
-  (`{text}`, graded by `grading.models`, temperature 0, schema-checked, rules fallback; the interview is answered once
-  and its model answer is only returned afterwards), `ws` `{found}`, `quiz` `{answers}`, `spot` `{picks}`,
-  `marks` `{asked,tech,comic,flashback}` (scored in code).
-- `POST /api/grade {date, key}` — re-grade a text answer that got the rules fallback.
-- `POST /api/read?date=&seconds=` — raw `audio/*` body (≤8 MB, never stored) → OpenAI `whisper-1`
-  (Ollama has no audio model) → stumbled words.
-- `POST /api/submit {date}` — total, streak, badges, and Lafzi spaced repetition (first submit only).
+API (all JSON, ≤16 KB; `readout/reader.py`):
+- `GET /api/home?day=` — the reader's cards with content, help, audio links and saved answers; score, streak, open days, words to revise.
+- `POST /api/answer {id, part, answer}` — `id` is the card's content. Parts: vocabulary `sentence` `{text}` (graded by
+  `grading.models`, temperature 0, schema-checked, rules fallback), puzzles `ws` `{found}`, `quiz` and `spot` `{picks}` (in code).
+- `POST /api/read?id=&seconds=` — raw `audio/*` body (≤8 MB, never stored) → OpenAI `whisper-1` → stumbled words.
+- `POST /api/revise {id, text}` — one word from the reader's list.
+- `GET`/`PATCH /api/me` — profile, `help_lang`, `categories`. A newly chosen language gets today's help at once, in the background.
+
+Rules:
+- The reading day is the newest day with content, so it changes at 21:00. Any scored activity or one revised word counts it for the streak.
+- Each scoring category gives 10 points; the better of two tries counts. A day keeps the categories it was scored on.
+- Answers to an older day change that day's score and count for today's streak.
+- A word joins the reader's list when they answer the vocabulary card. Up to 5 due words a day; missed +1 day, close +3, correct +7/14/30.
+- Every night, content older than 14 days goes, with its audio and answers. Streaks, scores and word lists stay (`cleanup.py`).
 
 Voice: **Phonon only** (Gradium `phonon-31m-en`). The browser's own speech voice is never used.
-- Pre-built, when an edition is generated (`readout generate`, `readout daily`, `readout tts`), through `ptts` in-process:
-  the Read-Aloud story track plus Word Wall clips (`word`, `wordSlow` = the same clip slowed with ffmpeg `atempo`,
-  `ex0`/`ex1`). Clips are content-hashed in `data/audio/<date>/clip-*.mp3` and served at `/media/<date>/`.
+- Pre-built by the nightly job, through `ptts` in-process: the story track plus vocabulary clips (`word`, `wordSlow` = the same clip slowed with ffmpeg `atempo`,
+  `ex0`/`ex1`). Clips are content-hashed in `data/audio/<date>/<category>/clip-*.mp3` and served at `/media/<date>/<category>/`.
 - On demand, for text with no pre-built clip: the page calls `POST /api/speak {text}` (signed in, ≤2000 chars,
   30 per 10 min / 200 per day). The app forwards it to the local audio server (`~/projects/audio-server`, same
   Phonon model, OpenAI-style `POST /v1/audio/speech`) at `tts.server_url` (default `http://127.0.0.1:8430`; env
@@ -101,29 +101,12 @@ Voice: **Phonon only** (Gradium `phonon-31m-en`). The browser's own speech voice
   every recording in the account history (zero-retention needs Enterprise).
 - Tap a word in the Read-Aloud story (click/tap only, never hover): a tooltip shows the word, its part of speech
   and what it means *in that story*, and the word's own Phonon clip plays (`w:<word>` clips, about 100 per
-  edition, ~30 s of synthesis). Audio is skipped while he is recording. The meanings are the edition's
-  `read_aloud.glossary`, written by one extra model call at generation time (temperature 0; never fatal: a word
-  with no meaning still plays). `readout glossary [--date D] [--force]` backfills older editions, then builds their word clips.
+  edition, ~30 s of synthesis). Audio is skipped while he is recording. The meanings are the story's
+  `glossary`, written by one extra model call at generation time (temperature 0; never fatal: a word
+  with no meaning still plays).
 
-P4 (animations):
-
-```bash
-.venv/bin/python -m readout animate --date YYYY-MM-DD   # add P4 art fields to an older edition (1 small model call)
-```
-
-- Word Wall: one animated SVG per motif (`frontend/src/components/edition/art.ts`, 13 motifs). The model picks the motif
-  from a fixed list; if it doesn't, `scenes.motif_for` matches the meaning. Tap the art to replay it.
-- Tech Word: the scene is chosen in code: term `animation:` in `topics.yaml` > topic `scene:` > keyword match
-  (wishes) > the plain step-through. Seven three.js scenes (`frontend/src/tech3d/`: attention, vectors, chunks,
-  agent_loop, layers, pipeline, sampling) plus the KV-cache demo. The model only writes the 3–8 object labels and
-  the step captions (about 5 s a step, 15–30 s total); labels that don't fit fall back to the step-through.
-  The bundle (MIT three.js, ~150 KB gzip) is self-hosted and lazy-loaded near the card. Without WebGL the step chips
-  still work on their own.
-- Comic: SVG backdrops for 7 scenes, 10 props, SFX bursts and actor actions (also in `art.ts`), all picked
-  from fixed lists in the model's JSON. The panels reveal one by one.
-- Everything respects `prefers-reduced-motion`: CSS motion is off, and 3D tweens snap and render only on change.
-- Manim is not used. On this aarch64 host it needs moderngl/pycairo built from source (a C++ compiler and the
-  cairo/pango dev headers), which would mean system packages.
+Art: comic backdrops, props, moods and actions are fixed SVGs in `frontend/src/components/day/art.ts`; the model picks from fixed
+lists. Everything respects `prefers-reduced-motion`.
 
 P5 (automation):
 
@@ -138,15 +121,13 @@ P5 (automation):
   (`timezone_schedule`): since 21 Dec 2026 (IST) the main run is 15:30 UTC (21:00 local) and the catch-up 17:00 UTC.
   The catch-up runs only if that date is not in `completed_runs` in `data/status.json`. `Persistent=false`, so a
   missed slot is not replayed at boot.
-- Flow: generate (first model, next model, first model again, then lite) -> publish -> audio for that edition.
+- Flow: each category in turn (content, help, audio), then the 14-day cleanup.
   Re-running a date never duplicates anything. Nothing is committed or pushed to git.
 - Privacy: this repo is public, so editions, answers and the word bank are never committed.
 - Alerts: `data/alerts.jsonl` holds one JSON line per alert; `data/status.json` holds the last run's step results,
   armed, the next run times and the unacknowledged count. Messages are scrubbed of tokens.
 
-Categories (replan stage 2, `backend/readout/categories/`): content is moving from one fixed page to separate
-categories: vocabulary, story, puzzles, comic. The nightly job already makes them, next to the old edition; the pages
-that show them come in stage 3.
+Categories (`backend/readout/categories/`): vocabulary, story, puzzles, comic. Each is made, checked and scored on its own.
 
 ```bash
 .venv/bin/python -m readout categories status                 # who needs what, spares, which models are approved

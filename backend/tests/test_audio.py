@@ -4,7 +4,6 @@ The browser's own speech voice (speechSynthesis) must never come back."""
 import json
 import re
 import urllib.error
-from datetime import date as date_
 
 import pytest
 from fastapi.testclient import TestClient
@@ -141,9 +140,8 @@ def _gloss_transport(calls, drop=0):
     return t
 
 
-def test_glossary_make_and_backfill(tmp_path, monkeypatch):
-    from readout import llm, render
-    from readout.store import Store
+def test_glossary_make(tmp_path, monkeypatch):
+    from readout import llm
 
     monkeypatch.setattr(llm, "CACHE_DIR", tmp_path / "llm-cache")
     ed = load_edition(SAMPLE)
@@ -158,26 +156,7 @@ def test_glossary_make_and_backfill(tmp_path, monkeypatch):
         glossary.make(ed, day=ed.date, transport=_gloss_transport(calls, drop=40), models=["m3", "m4"])
     assert [c["model"] for c in calls] == ["m3", "m4"]  # first model, then ONE retry
 
-    # backfill writes into the file that holds read_aloud (follows `extends`) and the page gets it
-    content = tmp_path / "editions"
-    content.mkdir()
-    base = json.loads(SAMPLE.read_text())
-    base["read_aloud"].pop("glossary", None)  # start from an edition without one
-    (content / SAMPLE.name).write_text(json.dumps(base))
-    child = {"extends": SAMPLE.stem, "date": "2026-12-20", "kind": base.get("kind", "regular")}
-    (content / "2026-12-20.json").write_text(json.dumps(child))
-    monkeypatch.setattr(render, "CONTENT_DIR", content)
-    st = Store.open(f"sqlite:///{tmp_path / 'db.sqlite3'}")
-    new, n = glossary.backfill(date_(2026, 12, 20), store=st, transport=_gloss_transport([]))
-    assert n == len(story_words(ed.read_aloud.text)) and new.read_aloud.glossary
-    assert "glossary" in json.loads((content / SAMPLE.name).read_text())["read_aloud"]
-    assert "read_aloud" not in json.loads((content / "2026-12-20.json").read_text())
-    gloss = voice_data(new)["gloss"]
-    k = next(iter(gloss))
-    assert gloss[k]["meaning"] == f"meaning of {k}"
 
-
-# ---------------------------------------------------------------- ElevenLabs Scribe: verbatim STT + fluency
 from readout import grading  # noqa: E402
 
 

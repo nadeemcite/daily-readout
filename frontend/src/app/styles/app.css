@@ -15,3 +15,39 @@
 .profile-msg.err { color: var(--coral); font-weight: 700; }
 .usage { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
 .usage li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 2px dashed var(--ink-soft); padding-bottom: 6px; }
+
+/* Home: note under the masthead, open days, first-visit question, help notes, revision, category switches */
+.mast-note { position: relative; max-width: 1200px; margin: 10px auto 0; font-weight: 700; }
+.stat-flame.is-out .flame { filter: grayscale(1); opacity: .55; animation: none; }
+.days { max-width: 1180px; margin: 14px auto 0; padding: 0 14px; }
+.days ul { list-style: none; margin: 0; padding: 4px 4px 10px; display: flex; gap: 8px; overflow-x: auto; }
+.days a { display: grid; justify-items: center; min-width: 74px; padding: 6px 10px; border: 2px solid var(--ink); border-radius: 14px; background: var(--white); text-decoration: none; line-height: 1.25; }
+.days a span, .days a small { font-size: .8rem; color: var(--ink-soft); }
+.days a b { font-family: var(--head); white-space: nowrap; }
+.days a.done { background: var(--sun-soft); }
+.days a[aria-current] { box-shadow: var(--shadow-sm); border-width: 3px; }
+.c-welcome { background: var(--sun-soft); }
+.c-revise { background: var(--mint-soft); }
+.lang-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
+.lang { display: grid; gap: 2px; padding: 12px; text-align: left; border: var(--bw) solid var(--ink); border-radius: 14px; background: var(--white); cursor: pointer; line-height: 1.35; }
+.lang[aria-pressed="true"] { background: var(--sun); box-shadow: var(--shadow-sm); }
+.lang small, .cats small { color: var(--ink-soft); font-size: .88rem; }
+.help { margin: 12px 0; border: 2px dashed var(--ink-soft); border-radius: 14px; background: var(--white); padding: 8px 14px; }
+.help summary { cursor: pointer; font-weight: 800; }
+.help[open] summary { margin-bottom: 8px; }
+.help p { margin: 0 0 .5em; }
+.help ul { margin: 0 0 .5em; padding-left: 1.2em; }
+.help :lang(hi), .help :lang(th), .tip-own { line-height: 1.75; }
+.help .help-words { list-style: none; padding: 0; display: grid; gap: 4px; }
+.help-wait { font-size: .92rem; color: var(--ink-soft); }
+.tip-own { border-top: 2px dashed var(--ink-soft); padding-top: 6px; margin-top: 6px; }
+.revise-n { font-size: .9rem; color: var(--ink-soft); margin: 0 0 4px; }
+.revise-sentence { font-size: 1.1rem; }
+.revise-word { font-family: var(--head); font-size: 1.25rem; }
+.revise-form label { display: block; margin-bottom: 8px; }
+.revise-form input { flex: 1 1 180px; min-width: 0; }
+.cats-title { margin-top: 18px; }
+.cats { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cats label { display: flex; gap: 12px; align-items: center; cursor: pointer; }
+.cats label span { display: grid; line-height: 1.3; }
+.cats input { width: 22px; height: 22px; accent-color: var(--grape); flex: none; }

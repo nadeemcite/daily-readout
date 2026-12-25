@@ -4,13 +4,14 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/lib/api";
-import type { StoredResponse } from "@/lib/types";
-import { SpeakButton, bare } from "./common";
-import { useEd, useVoice } from "./context";
+import { LANGS } from "@/lib/langs";
+import type { AnswerReply, Stored, StoryCard } from "@/lib/types";
+import { Help, SpeakButton, bare } from "./common";
+import { useDay, useVoice } from "./context";
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-function ReadMsg({ r }: { r: StoredResponse }) {
+function ReadMsg({ r, max }: { r: Stored; max: number }) {
   const f = r.feedback || {};
   const n = (f.stumbles || []).length;
   const cov = Math.round(100 * (f.coverage || 0));
@@ -20,7 +21,7 @@ function ReadMsg({ r }: { r: StoredResponse }) {
     <>
       {cov >= 80 ? "🎉 Nice reading!" : "👍 Good try!"} You read {cov}% of the story
       {n ? `; ${n} word${n === 1 ? "" : "s"} to practise ${n === 1 ? "is" : "are"} highlighted below.` : " with no stumbles! 🌟"}{" "}
-      <b>{r.score}/{r.max}</b>
+      <b>{r.score}/{max}</b>
       {fl ? (
         <span className="fluency">🗣️ <b>{fl.fillers}</b> filler{fl.fillers === 1 ? "" : "s"}{fw ? ` (${fw})` : ""}
           {" · "}<b>{fl.long_pauses}</b> long pause{fl.long_pauses === 1 ? "" : "s"} · <b>{Math.round(fl.wpm)}</b> words/min</span>
@@ -29,11 +30,14 @@ function ReadMsg({ r }: { r: StoredResponse }) {
   );
 }
 
-function Tip({ anchor, word, onClose, recording }: { anchor: HTMLElement; word: string; onClose: () => void; recording: boolean }) {
-  const { P, voice } = useEd();
+function Tip({ card, anchor, word, onClose, recording }: {
+  card: StoryCard; anchor: HTMLElement; word: string; onClose: () => void; recording: boolean;
+}) {
+  const { voice, lang } = useDay();
   const v = useVoice();
   const key = bare(word);
-  const g = P.gloss[key];
+  const g = card.content.glossary[key];
+  const own = card.help?.tricky_words.find((w) => bare(w.word) === key)?.meaning;
   const shown = word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; ax: number; below: boolean } | null>(null);
@@ -73,31 +77,27 @@ function Tip({ anchor, word, onClose, recording }: { anchor: HTMLElement; word: 
           aria-label={`Say “${shown}” again`} title={paused ? "Paused while you record" : undefined} onClick={say}>🔊</button>
       </div>
       <p className="tip-meaning">{g ? g.meaning : "The meaning of this word isn't ready yet. Tap 🔊 to hear it."}</p>
+      {own && lang && lang !== "none" ? <p className="tip-meaning tip-own" lang={LANGS[lang].code}>{own}</p> : null}
     </div>,
     document.body,
   );
 }
 
-export function ReadAloud() {
-  const { P, prog, update, markDone, setPoints, ready } = useEd();
+export function ReadAloud({ card, span }: { card: StoryCard; span: number }) {
+  const { applied } = useDay();
   const v = useVoice();
-  const ra = P.edition.read_aloud;
-  const ask = P.edition.asked;
-  const words = useMemo(() => (ra ? ra.text.split(" ") : []), [ra]);
-  const tricky = useMemo(() => new Set(ra?.tricky_words || []), [ra]);
+  const ra = card.content, max = card.parts.read;
+  const saved = card.answers.read as Stored | undefined;
+  const words = useMemo(() => ra.text.split(" "), [ra]);
+  const tricky = useMemo(() => new Set(ra.tricky_words.map(bare)), [ra]);
   const [recording, setRecording] = useState(false);
   const [secs, setSecs] = useState(0);
   const [label, setLabel] = useState("Record");
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [msg, setMsg] = useState<React.ReactNode>(null);
-  const [result, setResult] = useState<StoredResponse | null>(null);
+  const [msg, setMsg] = useState<React.ReactNode>(saved ? <ReadMsg r={saved} max={max} /> : null);
+  const [result, setResult] = useState<Stored | null>(saved || null);
   const [open, setOpen] = useState<{ i: number; el: HTMLElement } | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
-
-  useEffect(() => {
-    if (ready && prog.res.read) { setResult(prog.res.read); setMsg(<ReadMsg r={prog.res.read} />); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready]);
 
   useEffect(() => {
     if (!open) return;
@@ -108,16 +108,15 @@ export function ReadAloud() {
     return () => { document.removeEventListener("click", close); document.removeEventListener("keydown", key); };
   }, [open]);
 
-  if (!ra) return null;
   const stumbles = new Set<number>((result?.feedback || {}).stumble_idx || []);
 
   async function upload(blob: Blob, s: number) {
     setMsg("⏳ Listening to your reading…");
     try {
-      const r = await api<StoredResponse>(`/api/read?date=${P.edition.date}&seconds=${s.toFixed(1)}`, blob);
-      update((p) => ({ ...p, res: { ...p.res, read: r } }));
-      setResult(r); setMsg(<ReadMsg r={r} />);
-      markDone("read"); setPoints("read", r.score || 0);
+      const r = await api<AnswerReply>(`/api/read?id=${card.id}&seconds=${s.toFixed(1)}`, blob);
+      applied(card.key, "read", r);
+      setResult(r);
+      setMsg(<><ReadMsg r={r} max={max} />{r.best > r.score ? ` Your best stays ${r.best}/${max}.` : ""}</>);
     } catch (e) { setMsg(`😕 ${(e as Error).message} Your recording is still here to replay.`); }
   }
 
@@ -142,7 +141,7 @@ export function ReadAloud() {
         setAudioUrl(URL.createObjectURL(blob));
         const s = (Date.now() - t0) / 1000;
         if (s > 20) void upload(blob, s);
-        else setMsg("That was quick! Try reading the whole story — at least 20 seconds.");
+        else setMsg("That was quick! Try reading the whole story, at least 20 seconds.");
       };
       r.start();
       setRecording(true); setLabel("Stop"); setSecs(0);
@@ -152,21 +151,19 @@ export function ReadAloud() {
   }
 
   return (
-    <section className="card c-read span-5" id="read" data-section="read">
-      <span className="label">📣 Read-Aloud Corner</span>
-      {ask?.placement === "story" ? <span className="sticker sticker-wish" title={ask.wish}>🙋 A reader asked</span> : null}
-      <span className="sticker sticker-kind">{ra.kind}</span>
+    <section className={`card c-read span-${span}`} id="story">
+      <span className="label">📣 Story: read it aloud</span>
       <h2>{ra.title}</h2>
       <div className="rec">
-        <button type="button" className="rec-btn" id="rec-btn" aria-pressed={recording} onClick={toggleRec}>
+        <button type="button" className="rec-btn" aria-pressed={recording} onClick={toggleRec}>
           <span className="dot" /><span className="rec-label">{label}</span>
         </button>
-        <span className="rec-time" id="rec-time">{fmt(secs)}</span>
+        <span className="rec-time">{fmt(secs)}</span>
         <SpeakButton clip="story" className="btn btn-small btn-ghost btn-speak">🔊 Hear it first</SpeakButton>
       </div>
       {audioUrl ? <audio id="rec-audio" controls src={audioUrl} /> : null}
-      {msg ? <p className="rec-msg" id="rec-msg">{msg}</p> : null}
-      <div className="story" id="story">
+      {msg ? <p className="rec-msg">{msg}</p> : null}
+      <div className="story">
         {words.map((w, i) => {
           const key = bare(w);
           const cls = ["w", tricky.has(key) ? "tricky" : "", stumbles.has(i) ? "stumble" : "", v.reading === i ? "reading" : "",
@@ -184,7 +181,13 @@ export function ReadAloud() {
         })}
       </div>
       <p className="legend">👆 Tap any word to hear it and see what it means · <span className="tricky">dotted</span> = tricky words · <span className="stumble">highlighted</span> = words you stumbled on</p>
-      {open ? <Tip key={open.i} anchor={open.el} word={words[open.i]} recording={recording} onClose={() => setOpen(null)} /> : null}
+      <Help card={card}>
+        {card.help ? <>
+          <p>{card.help.gist}</p>
+          <ul className="help-words">{card.help.tricky_words.map((w) => <li key={w.word}><b lang="en">{w.word}</b> {w.meaning}</li>)}</ul>
+        </> : null}
+      </Help>
+      {open ? <Tip key={open.i} card={card} anchor={open.el} word={words[open.i]} recording={recording} onClose={() => setOpen(null)} /> : null}
     </section>
   );
 }

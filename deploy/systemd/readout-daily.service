@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily Reader: 21:00 local edition job (generate + publish + audio)
+Description=Daily Reader: 21:00 local job (content + help + audio + cleanup)
 After=network-online.target
 
 [Service]

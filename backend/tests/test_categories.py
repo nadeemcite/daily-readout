@@ -278,7 +278,6 @@ def test_daily_job_reports_categories(st, monkeypatch):
     from readout import alerts
 
     alerts.set_armed(True)
-    monkeypatch.setattr(daily, "_run", lambda rep, day, **k: rep.step("generate", "ok"))
     monkeypatch.setattr(run, "generate", lambda *a, **k: {"story": {"ok": True, "result": "spare", "notes": []},
                                                           "comic": {"ok": False, "result": "MISSING", "notes": ["n"]}})
     r = daily.run(day=DAY, store=st)

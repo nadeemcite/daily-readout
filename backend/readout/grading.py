@@ -106,7 +106,7 @@ def grade_sentence(word: str, meaning: str, text: str, *, day: date | None = Non
     user = (f"Target word: {word}\nMeaning: {meaning}\n"
             f"Learner's sentence (between <s> tags):\n<s>{text}</s>\n\n"
             "Did the learner use the target word correctly (meaning, grammar, natural usage)? "
-            "Keep feedback encouraging, simple and short (Indian English learner).")
+            "Keep feedback encouraging, simple and short: the writer is still learning English.")
     obj, model, errors = _ask_grade(SentenceGrade, user, purpose="grade_sentence", day=day, store=store,
                                     transport=transport)
     if obj is None:

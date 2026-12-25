@@ -1,31 +1,34 @@
 """FastAPI app: the JSON API and Sign in with Google (the pages are the Next.js app in frontend/).
 
-  GET  /api/state     stored answers, grades, submit result, live streak (hydrates the page)
-  POST /api/response  one section's answer -> validated, scored/graded, upserted (one per edition item)
-  POST /api/grade     re-grade a stored text answer (after a rules fallback)
-  POST /api/read      Read-Aloud recording (raw audio body) -> speech-to-text -> stumbled words
-  POST /api/speak     text with no pre-built clip -> Phonon MP3 from the local audio server
-  POST /api/submit    "I'm done": total score, streak, badges, spaced repetition
-  POST /api/wish      Curiosity Inbox (P2)
+  GET   /api/home?day=   the reader's page: cards with content, help, audio and answers; score, streak, revision
+  POST  /api/answer      {id, part, answer} -> marked, stored, new score and streak
+  POST  /api/read        Read-aloud recording (raw audio body, ?id=&seconds=) -> stumbled words, score
+  POST  /api/revise      {id, text} -> one revision word marked and rescheduled
+  POST  /api/speak       text with no pre-built clip -> Phonon MP3 from the local audio server
+  GET   /api/me          profile, usage, categories; PATCH changes name, username, help language, categories
+  GET   /media/{day}/{category}/{file}   Phonon audio
 Everything except /healthz, /assets/, /login and /auth/* needs a Google sign-in (auth.py)."""
 
 from __future__ import annotations
 
 import json
-from datetime import date
-from urllib.parse import urlencode, urlsplit
+import re
 import threading
 import time
 from collections import defaultdict, deque
+from datetime import date
 from typing import Any, Callable
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
 from . import ROOT, auth
 
+NO_STORE = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
 app = FastAPI(title="Daily Reader", docs_url=None, redoc_url=None)
 
 
@@ -45,14 +48,8 @@ def healthz() -> dict[str, str]:
     return {"status": "ok"}
 
 
-# ---------------------------------------------------------------- Curiosity Inbox: POST /api/wish
-WISH_MIN, WISH_MAX = 3, 280
-MAX_BODY = 4096
-RATE_LIMITS = ((5, 600), (20, 86400))  # per client: 5 per 10 min, 20 per day
-
-
 class RateLimiter:
-    def __init__(self, limits: tuple[tuple[int, int], ...] = RATE_LIMITS, clock: Callable[[], float] = time.monotonic):
+    def __init__(self, limits: tuple[tuple[int, int], ...], clock: Callable[[], float] = time.monotonic):
         self.limits, self.clock = limits, clock
         self.hits: dict[str, deque[float]] = defaultdict(deque)
         self.lock = threading.Lock()
@@ -77,82 +74,21 @@ class RateLimiter:
             return any(sum(1 for t in q if now - t <= w) >= n for n, w in self.limits)
 
 
-limiter = RateLimiter()
-
-
 def client_ip(request: Request) -> str:
     h = request.headers
     ip = h.get("cf-connecting-ip") or (h.get("x-forwarded-for") or "").split(",")[0].strip()
     return ip or (request.client.host if request.client else "unknown")
 
 
-def save_wish(text: str, priority: str) -> int:
-    """Insert a queued wish; returns the queue length. Replaced in tests."""
-    from .store import Store
-
-    st = Store.open(migrate=False)
-    try:
-        st.run("INSERT INTO wishes (text, source, priority, user_id) VALUES (?, 'edition', ?, "
-               "(SELECT id FROM users WHERE is_owner = 1))", (text, priority))
-        st.commit()
-        return int(st.val("SELECT COUNT(*) FROM wishes WHERE status = 'queued'") or 0)
-    finally:
-        st.close()
-
-
-def _is_owner_email(email: str) -> bool:
-    from .users import owner_email
-
-    return email.strip().lower() == owner_email()
-
-
 def _bad(msg: str, code: int = 400) -> JSONResponse:
     return JSONResponse({"ok": False, "error": msg}, status_code=code)
 
 
-@app.post("/api/wish")
-async def api_wish(request: Request) -> JSONResponse:
-    if int(request.headers.get("content-length") or 0) > MAX_BODY:
-        return _bad("too large", 413)
-    raw = await request.body()
-    if len(raw) > MAX_BODY:
-        return _bad("too large", 413)
-    data: Any
-    if request.headers.get("content-type", "").startswith("application/json"):
-        try:
-            data = json.loads(raw or b"{}")
-        except ValueError:
-            return _bad("invalid JSON")
-    else:
-        from urllib.parse import parse_qs
-
-        data = {k: v[0] for k, v in parse_qs(raw.decode("utf-8", "replace")).items()}
-    if not isinstance(data, dict):
-        return _bad("invalid body")
-    me = signed_in(request)
-    if me and not _is_owner_email(me):
-        return _bad("the Curiosity Inbox is open to the owner only", 403)
-    text = " ".join(str(data.get("text") or "").split())
-    priority = str(data.get("priority") or "normal")
-    if not WISH_MIN <= len(text) <= WISH_MAX:
-        return _bad(f"wish must be {WISH_MIN}-{WISH_MAX} characters")
-    if priority not in ("normal", "high"):
-        return _bad("priority must be normal or high")
-    if not limiter.allow(client_ip(request)):
-        return _bad("too many wishes, try again later", 429)
-    try:
-        queued = save_wish(text, priority)
-    except Exception:  # noqa: BLE001 - never leak DB details
-        return _bad("could not save the wish right now", 503)
-    return JSONResponse({"ok": True, "queued": queued}, status_code=201)
-
-
-# ---------------------------------------------------------------- P3: responses, grading, read-aloud, submit
 MAX_JSON = 16 * 1024
 RESP_LIMIT = RateLimiter(((120, 600), (1000, 86400)))  # any answer POST
 GRADE_LIMIT = RateLimiter(((10, 600), (40, 86400)))  # model-graded answers
 STT_LIMIT = RateLimiter(((5, 600), (20, 86400)))  # read-aloud uploads
-TEXT_KEYS = ("word", "interview")
+MEDIA_NAME = re.compile(r"^(read-[0-9a-f]{10}|clip-[0-9a-f]{12})\.mp3$")
 
 
 def open_store():
@@ -201,97 +137,42 @@ def resolve_user(st: Any, email: str | None) -> dict[str, Any]:
     return users.by_id(st, users.owner_id(st))  # type: ignore[return-value]
 
 
-def _with_ctx(day: date, fn: Callable[[Any], Any], email: str | None = None) -> Any:
-    """Run fn(ctx) for the signed-in user with a fresh DB connection (sync; call through run_in_threadpool)."""
-    from . import scoring, users
+def _as_user(email: str | None, fn: Callable[[Any, dict[str, Any]], Any]) -> Any:
+    """Run fn(store, user) with a fresh DB connection (sync; call through run_in_threadpool)."""
+    from . import grading, reader, users
+    from .categories.base import AnswerError
 
     try:
         st = open_store()
     except Exception:  # noqa: BLE001 - never leak DB details
         raise ApiError("database unavailable", 503) from None
     try:
-        return fn(scoring.load_ctx(st, day, user=resolve_user(st, email)))
-    except scoring.ScoreError as e:
-        raise ApiError(str(e), e.status) from None
+        return fn(st, resolve_user(st, email))
     except users.UserError as e:
         raise ApiError(e.msg, e.status) from None
+    except reader.ReaderError as e:
+        raise ApiError(str(e), e.status) from None
+    except AnswerError as e:
+        raise ApiError(str(e)) from None
+    except grading.STTError:
+        raise ApiError("could not listen to the recording right now", 502) from None
     finally:
         st.close()
 
 
-def _take(c: Any, kind: str) -> None:
-    """Count one capped use for the user answering (owner and DB-less samples are never capped)."""
+def _spend(st: Any) -> None:
     from . import users
 
-    if c.st is not None and c.user_id is not None:
-        users.take(c.st, {"id": c.user_id, "is_owner": c.is_owner}, kind)
+    try:
+        users.check_spend(st)
+    except Exception:  # noqa: BLE001 - the alarm must never break an answer
+        pass
 
 
-def _spend(c: Any) -> None:
-    from . import users
-
-    if c.st is not None:
-        try:
-            users.check_spend(c.st)
-        except Exception:  # noqa: BLE001 - the alarm must never break an answer
-            pass
-
-
-def _public_resp(key: str, r: dict[str, Any], ed: Any) -> dict[str, Any]:
-    """What the page gets back for one stored response."""
-    out = {"score": r.get("score"), "max": r.get("max"), "result": r.get("result"),
-           "feedback": r.get("feedback"), "answer": r.get("answer"), "graded_by": r.get("grader")}
-    if key == "interview" and ed.interview is not None:
-        out["model_answer"] = ed.interview.model_answer  # unlocked only once he has answered
-    return out
-
-
-def _state(c: Any) -> dict[str, Any]:
-    from . import scoring
-
-    got = scoring.stored(c)
-    return {
-        "ok": True, "date": c.ed.date.isoformat(), "stored": c.edition_id is not None,
-        "max": scoring.max_points(c.ed),
-        "responses": {k: _public_resp(k, v, c.ed) for k, v in got.items() if k != "submit"},
-        "submitted": (got.get("submit") or {}).get("answer"),
-        "streak": scoring.streak_now(c.st, c.ed.date, c.user_id),
-    }
-
-
-def _grade_text(c: Any, key: str, text: str, request_ip: str) -> dict[str, Any]:
-    from . import grading, scoring
-
-    ed = c.ed
-    prev = scoring.stored(c).get(key)
-    if key == "interview":
-        if ed.interview is None:
-            raise ApiError("no interview in this edition")
-        if prev:  # one attempt: the model answer is already unlocked
-            return {**_public_resp(key, prev, ed), "already": True}
-    elif prev and (prev.get("answer") or {}).get("text") == text and prev.get("grader") != "rules":
-        return _public_resp(key, prev, ed)  # same sentence again: no new model call
-    if not GRADE_LIMIT.allow(request_ip):
-        raise ApiError("too many graded answers, try again later", 429)
-    _take(c, "grade")
-    if key == "word":
-        w = ed.word_wall
-        g = grading.grade_sentence(w.word, w.meaning, text, day=ed.date, store=c.st)
-        fb = {"feedback": g.data["feedback"], "better": g.data.get("better")}
-        scoring.save(c, key, {"text": text}, g.data["points"], scoring.BASE_MAX["word"], g.data["result"], fb, g.model)
-        res = {"score": g.data["points"], "max": scoring.BASE_MAX["word"], "result": g.data["result"], "feedback": fb,
-               "answer": {"text": text}, "graded_by": g.model}
-    else:
-        iv = ed.interview
-        g = grading.grade_interview(iv.question, iv.model_answer, text, day=ed.date, store=c.st)
-        stars = int(g.data["score"])
-        fb = {"stars": stars, "missed": g.data["missed"], "nice": g.data["nice"]}
-        pts = round(stars * scoring.BASE_MAX["interview"] / 5, 1)
-        scoring.save(c, key, {"text": text}, pts, scoring.BASE_MAX["interview"], None, fb, g.model)
-        res = {"score": pts, "max": scoring.BASE_MAX["interview"], "result": None, "feedback": fb,
-               "answer": {"text": text}, "graded_by": g.model, "model_answer": iv.model_answer}
-    _spend(c)
-    return res
+def _int(v: Any) -> int:
+    if type(v) is not int and not (isinstance(v, str) and v.isdigit()):
+        raise ApiError("invalid id")
+    return int(v)
 
 
 def _api(fn):
@@ -309,82 +190,58 @@ def _api(fn):
     return wrapper
 
 
-@app.get("/api/state")
+@app.get("/api/home")
 @_api
-async def api_state(request: Request) -> JSONResponse:
-    day = _date(request.query_params.get("date"))
-    return JSONResponse(await run_in_threadpool(_with_ctx, day, _state, signed_in(request)),
-                        headers={"Cache-Control": "no-store"})
+async def api_home(request: Request) -> JSONResponse:
+    from . import reader
+
+    q = request.query_params.get("day")
+    day = _date(q) if q else None
+    return JSONResponse(await run_in_threadpool(_as_user, signed_in(request), lambda st, u: reader.page(st, u, day)),
+                        headers=NO_STORE)
 
 
-@app.post("/api/response")
+def _answer(request: Request, content_id: int, part: str, raw: Any, kind: str, limit: RateLimiter) -> dict[str, Any]:
+    """Mark one answer; `charge` runs only if it needs a paid model call."""
+    from . import reader, users
+
+    def run(st: Any, u: dict[str, Any]) -> dict[str, Any]:
+        paid = []
+
+        def charge() -> None:
+            if not limit.allow(client_ip(request)):
+                raise ApiError("too many tries, please wait a little", 429)
+            users.take(st, u, kind)
+            paid.append(1)
+
+        res = reader.answer(st, u, content_id, part, raw, charge)
+        if paid:
+            _spend(st)
+        return res
+    return _as_user(signed_in(request), run)
+
+
+@app.post("/api/answer")
 @_api
-async def api_response(request: Request) -> JSONResponse:
-    from . import scoring
-
+async def api_answer(request: Request) -> JSONResponse:
     data = await _json_body(request)
-    if set(data) - {"date", "key", "answer"}:
-        raise ApiError("unexpected fields")
-    day, key, answer = _date(data.get("date")), str(data.get("key") or ""), data.get("answer")
-    if key not in (*TEXT_KEYS, "ws", "quiz", "spot", "marks"):
-        raise ApiError("unknown key")
-    if not isinstance(answer, dict):
-        raise ApiError("answer must be an object")
-    ip = client_ip(request)
-    me = signed_in(request)
-    if not RESP_LIMIT.allow(ip):
+    if not RESP_LIMIT.allow(client_ip(request)):
         raise ApiError("too many answers, slow down", 429)
-    if key in TEXT_KEYS:
-        try:
-            text = scoring.TextAns.model_validate(answer).text
-        except Exception:  # noqa: BLE001
-            raise ApiError(f"answer.text must be 1-{scoring.MAX_TEXT} characters") from None
-        if key == "word" and len(text) > 400:
-            raise ApiError("keep the sentence under 400 characters")
-        res = await run_in_threadpool(_with_ctx, day, lambda c: {**_grade_text(c, key, text, ip),
-                                                                 "stored": c.edition_id is not None}, me)
-    else:
-        res = await run_in_threadpool(_with_ctx, day, lambda c: {**scoring.record(c, key, answer),
-                                                                 "stored": c.edition_id is not None}, me)
-    return JSONResponse({"ok": True, "key": key, **res})
-
-
-@app.post("/api/grade")
-@_api
-async def api_grade(request: Request) -> JSONResponse:
-    """Re-grade a stored text answer that got the rules fallback (grader was busy)."""
-    from . import scoring
-
-    data = await _json_body(request)
-    day, key = _date(data.get("date")), str(data.get("key") or "")
-    if key not in TEXT_KEYS:
-        raise ApiError("only word or interview answers are graded")
-    ip = client_ip(request)
-
-    def run(c: Any) -> dict[str, Any]:
-        prev = scoring.stored(c).get(key)
-        if not prev:
-            raise ApiError("nothing to grade yet", 404)
-        if prev.get("grader") != "rules":
-            return _public_resp(key, prev, c.ed)
-        text = (prev.get("answer") or {}).get("text") or ""
-        if key == "interview":  # allow the one re-grade the busy grader owed him
-            c.st.run("DELETE FROM responses WHERE item_id = ? AND user_id = ?", (scoring.item_id(c, key), c.user_id))
-            c.st.commit()
-        return _grade_text(c, key, text, ip)
-
-    return JSONResponse({"ok": True, "key": key, **await run_in_threadpool(_with_ctx, day, run, signed_in(request))})
+    part = str(data.get("part") or "")
+    if part == "read":
+        raise ApiError("send the recording to /api/read")
+    return JSONResponse({"ok": True, **await run_in_threadpool(_answer, request, _int(data.get("id")), part,
+                                                               data.get("answer"), "grade", GRADE_LIMIT)})
 
 
 @app.post("/api/read")
 @_api
 async def api_read(request: Request) -> JSONResponse:
-    """Raw audio body (audio/webm, audio/mp4, audio/ogg ...); ?date=&seconds=. Audio is never stored."""
-    from . import grading, scoring
+    """Raw audio body (audio/webm, audio/mp4, audio/ogg ...); ?id=&seconds=. Audio is never stored."""
+    from . import grading
 
-    day = _date(request.query_params.get("date"))
     try:
-        seconds = float(request.query_params.get("seconds") or 0)
+        seconds = min(max(float(request.query_params.get("seconds") or 0), 0), 3600)
     except ValueError:
         raise ApiError("seconds must be a number") from None
     ctype = request.headers.get("content-type", "")
@@ -398,32 +255,36 @@ async def api_read(request: Request) -> JSONResponse:
         raise ApiError("recording too large", 413)
     if len(audio) < 1000:
         raise ApiError("recording is empty")
-    if not STT_LIMIT.allow(client_ip(request)):
-        raise ApiError("too many recordings, try again later", 429)
+    raw = {"audio": audio, "type": ctype, "seconds": seconds}
+    return JSONResponse({"ok": True, **await run_in_threadpool(_answer, request, _int(request.query_params.get("id")),
+                                                               "read", raw, "read", STT_LIMIT)})
 
-    def run(c: Any) -> dict[str, Any]:
-        if c.ed.read_aloud is None:
-            raise ApiError("no read-aloud in this edition")
-        _take(c, "read")
-        try:
-            tr = grading.transcribe(audio, ctype, seconds=seconds or 60, day=day, store=c.st)
-        except grading.STTError:
-            raise ApiError("could not listen to the recording right now", 502) from None
-        # fillers (uh/um/hmm) are scored as fluency, not as reading mistakes
-        spoken = [w for w in tr["words"] if not grading.is_filler(str(w.get("word", "")))]
-        text = " ".join(str(w["word"]) for w in spoken) if tr["words"] else tr["text"]
-        r = grading.find_stumbles(c.ed.read_aloud.text, text, spoken)
-        pts = grading.read_points(r["coverage"], r["accuracy"], scoring.BASE_MAX["read"])
-        fb = {k: r[k] for k in ("stumbles", "stumble_idx", "coverage", "accuracy", "read_words")}
-        if flu := grading.fluency(tr["words"], tr.get("events")):
-            fb["fluency"] = flu
-        scoring.save(c, "read", {"transcript": tr["text"][:6000], "seconds": round(seconds, 1)}, pts,
-                     scoring.BASE_MAX["read"], None, fb, tr["model"])
-        _spend(c)
-        return {"score": pts, "max": scoring.BASE_MAX["read"], "feedback": fb, "graded_by": tr["model"],
-                "stored": c.edition_id is not None}
 
-    return JSONResponse({"ok": True, "key": "read", **await run_in_threadpool(_with_ctx, day, run, signed_in(request))})
+@app.post("/api/revise")
+@_api
+async def api_revise(request: Request) -> JSONResponse:
+    from . import reader
+
+    data = await _json_body(request)
+    if not RESP_LIMIT.allow(client_ip(request)):
+        raise ApiError("too many answers, slow down", 429)
+    word_id, text = _int(data.get("id")), str(data.get("text") or "")[:80]
+    return JSONResponse({"ok": True, **await run_in_threadpool(
+        _as_user, signed_in(request), lambda st, u: reader.revise(st, u, word_id, text))})
+
+
+@app.get("/media/{day}/{category}/{name}")
+def media(day: str, category: str, name: str) -> Response:
+    from .categories import CATEGORIES
+    from .categories.run import audio_dir
+
+    try:
+        d = date.fromisoformat(day)
+    except ValueError:
+        return _bad("not found", 404)
+    if category not in CATEGORIES or not MEDIA_NAME.match(name) or not (path := audio_dir(d, category) / name).is_file():
+        return _bad("not found", 404)
+    return FileResponse(path, headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 SPEAK_LIMIT = RateLimiter(((30, 600), (200, 86400)))  # on-demand Phonon (cache hits count too)
@@ -465,22 +326,8 @@ async def api_speak(request: Request) -> Response:
     return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=86400"})
 
 
-@app.post("/api/submit")
-@_api
-async def api_submit(request: Request) -> JSONResponse:
-    from . import scoring
-
-    data = await _json_body(request)
-    day = _date(data.get("date"))
-    if not RESP_LIMIT.allow(client_ip(request)):
-        raise ApiError("too many requests", 429)
-    summary = await run_in_threadpool(_with_ctx, day, lambda c: scoring.submit(c), signed_in(request))
-    return JSONResponse({"ok": True, "summary": summary})
-
-
 # ---------------------------------------------------------------- auth (Sign in with Google -> session cookie)
 AUTH_FAILS = RateLimiter(((10, 600), (50, 86400)))  # bad script tokens / failed sign-ins per client
-NO_STORE = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
 
 
 def _html(body: str, code: int = 200) -> HTMLResponse:
@@ -614,42 +461,58 @@ def auth_logout():
     return resp
 
 
-def _me(email: str | None, patch: dict[str, Any] | None = None) -> dict[str, Any]:
-    from . import users
+def _me(st: Any, u: dict[str, Any], patch: dict[str, Any] | None = None) -> dict[str, Any]:
+    from . import reader, users
+    from .categories import CATEGORIES, LANGS
 
-    try:
-        st = open_store()
-    except Exception:  # noqa: BLE001
-        raise ApiError("database unavailable", 503) from None
-    try:
-        u = resolve_user(st, email)
-        if patch is not None:
-            u = users.update_profile(st, u["id"], patch)
-        cap = {} if u["is_owner"] else users.caps()
-        return {"ok": True, "user": u, "usage": users.usage_today(st, u["id"]), "caps": cap,
-                "features": {"wishes": u["is_owner"], "word_bank": u["is_owner"]}}
-    except users.UserError as e:
-        raise ApiError(e.msg, e.status) from None
-    finally:
-        st.close()
+    if patch is not None:
+        u = users.update_profile(st, u["id"], patch)
+        if "categories" in patch:
+            reader.rescore_today(st, u["id"])
+    on = reader.categories_of(st, u["id"])
+    return {"ok": True, "user": u, "usage": users.usage_today(st, u["id"]), "caps": {} if u["is_owner"] else users.caps(),
+            "langs": ["none", *LANGS],
+            "categories": [{"key": k, "name": c.name, "scored": c.scored, "on": k in on} for k, c in CATEGORIES.items()]}
+
+
+HELP_LOCK = threading.Lock()  # one at a time: two readers choosing Thai together need it once
+
+
+def _help_now(email: str | None) -> None:
+    """Today's help in a language the reader just chose, so they don't wait for tonight's run."""
+    from . import reader
+    from .categories import run
+
+    with HELP_LOCK:
+        try:
+            st = open_store()
+            try:
+                u, day = resolve_user(st, email), reader.reading_day(st)
+                if day and u["help_lang"] not in (None, "none"):
+                    run.help_now(st, day, u["help_lang"], reader.categories_of(st, u["id"]))
+            finally:
+                st.close()
+        except Exception:  # noqa: BLE001 - the page works without help; the nightly job makes tomorrow's
+            import logging
+
+            logging.getLogger("readout").exception("help for a new language failed")
 
 
 @app.get("/api/me")
 @_api
 async def api_me(request: Request) -> JSONResponse:
-    return JSONResponse(await run_in_threadpool(_me, signed_in(request)), headers={"Cache-Control": "no-store"})
+    return JSONResponse(await run_in_threadpool(_as_user, signed_in(request), _me), headers=NO_STORE)
 
 
 @app.patch("/api/me")
 @_api
 async def api_me_update(request: Request) -> JSONResponse:
     data = await _json_body(request)
-    return JSONResponse(await run_in_threadpool(_me, signed_in(request), data), headers={"Cache-Control": "no-store"})
+    me = signed_in(request)
+    res = await run_in_threadpool(_as_user, me, lambda st, u: _me(st, u, data))
+    later = BackgroundTask(_help_now, me) if {"help_lang", "categories"} & set(data) else None
+    return JSONResponse(res, headers=NO_STORE, background=later)
 
-
-from .api import router as api_router  # noqa: E402 - JSON API for the Next.js frontend
-
-app.include_router(api_router)
 
 # The sign-in page's CSS and fonts.
 app.mount("/assets", StaticFiles(directory=ROOT / "static"), name="assets")

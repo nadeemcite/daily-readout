@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import type { MePayload } from "@/lib/types";
+import { LangPick } from "@/components/day/Top";
+import type { Lang, MePayload } from "@/lib/types";
 
 const LABEL: Record<string, string> = { read: "🎙️ Read-aloud recordings", grade: "✏️ Graded answers", speak: "🔊 Extra audio clips" };
 
@@ -13,6 +14,19 @@ export default function ProfileForm({ me: initial }: { me: MePayload }) {
   const [busy, setBusy] = useState(false);
   const u = me.user;
   const dirty = name.trim() !== (u.name || "") || username.trim().toLowerCase() !== (u.username || "");
+
+  const [choice, setChoice] = useState<{ t: string; err?: boolean } | null>(null);
+  const scoring = me.categories.filter((c) => c.on && c.scored);
+  async function change(body: { help_lang: Lang } | { categories: string[] }, done: string) {
+    setBusy(true); setChoice(null);
+    try {
+      setMe(await api<MePayload>("/api/me", body, "PATCH"));
+      setChoice({ t: `✅ ${done}` });
+    } catch (e) { setChoice({ t: `😕 ${(e as Error).message}`, err: true }); }
+    finally { setBusy(false); }
+  }
+  const flip = (key: string) =>
+    void change({ categories: me.categories.filter((c) => (c.key === key ? !c.on : c.on)).map((c) => c.key) }, "Saved!");
 
   async function save(ev: React.FormEvent) {
     ev.preventDefault();
@@ -28,7 +42,7 @@ export default function ProfileForm({ me: initial }: { me: MePayload }) {
   return (
     <div className="profile-page">
       <header className="masthead">
-        <div className="mast-strip"><a href="/">← All editions</a><a href="/auth/logout">Sign out</a></div>
+        <div className="mast-strip"><a href="/">← Today</a><a href="/auth/logout">Sign out</a></div>
         <div className="mast-main"><div className="mast-title">
           <h1><span className="t1">Daily</span> <span className="t3">Reader</span></h1>
           <p className="mast-sub">Your profile</p>
@@ -59,7 +73,26 @@ export default function ProfileForm({ me: initial }: { me: MePayload }) {
             </div>
           </form>
         </section>
-        <section className="card c-tech span-5">
+        <section className="card c-revise span-5">
+          <span className="label">💬 Help language</span>
+          <p>Short help notes next to the English come in this language.</p>
+          <LangPick value={u.help_lang} busy={busy} onPick={(l) => void change({ help_lang: l },
+            l === "none" ? "Saved!" : "Saved! Today's notes may take a minute or two to appear.")} />
+          <h3 className="cats-title">What you read every day</h3>
+          <ul className="cats">
+            {me.categories.map((c) => {
+              const last = c.on && c.scored && scoring.length === 1; // one that scores must stay on
+              return (
+                <li key={c.key}><label>
+                  <input type="checkbox" checked={c.on} disabled={busy || last} onChange={() => flip(c.key)} />
+                  <span><b>{c.name}</b><small>{last ? "At least one with a score stays on" : c.scored ? "10 points a day" : "Just for fun, no score"}</small></span>
+                </label></li>
+              );
+            })}
+          </ul>
+          {choice ? <p className={`profile-msg${choice.err ? " err" : ""}`} role="status">{choice.t}</p> : null}
+        </section>
+        <section className="card c-tech span-12">
           <span className="label">📊 Today&apos;s usage</span>
           {Object.keys(me.caps).length ? (
             <ul className="usage">

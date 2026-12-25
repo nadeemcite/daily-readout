@@ -8,9 +8,10 @@ from datetime import date, datetime, timezone
 
 import pytest
 
-from readout import ROOT, alerts, daily, generator, render, schedule, wordbank
+from readout import ROOT, alerts, cleanup, daily, schedule
+from readout.categories import run as categories
+from readout.store import Store
 
-from test_p2 import BANK, LOG, Fake, st  # noqa: F401  (st is a fixture)
 
 UTC = timezone.utc
 
@@ -102,62 +103,6 @@ def test_arm_switch_defaults_off():
 
 
 # ---------------------------------------------------------------- daily job end to end
-@pytest.fixture
-def world(st, monkeypatch):  # noqa: F811
-    from readout.categories import run as categories
-
-    monkeypatch.setattr(categories, "generate", lambda *a, **k: {})  # has its own tests: test_categories.py
-    wordbank.import_bank(st, BANK, LOG)
-    return st
-
-
-def _editions(st):  # noqa: F811
-    return st.val("SELECT COUNT(*) FROM editions")
-
-
-def test_daily_disarmed_and_off_schedule_do_nothing(world):
-    fake = Fake()
-    r = daily.run(now=at("2026-12-18T17:00"), store=world, llm_transport=fake)
-    assert r.action == "skip"
-    for t in ("2026-12-18T14:00", "2026-12-21T17:00"):  # main slot, catch-up slot
-        assert daily.run(now=at(t), store=world, llm_transport=fake).action == "disarmed"
-    assert daily.run(now=at("2026-12-18T14:00"), dry_run=True, store=world).action == "dry-run"
-    assert fake.calls == [] and _editions(world) == 0 and alerts.read_alerts() == []
-
-
-def test_daily_full_run_is_idempotent(world, monkeypatch):
-    voiced = []
-    monkeypatch.setattr(render, "build_audio", lambda ed: voiced.append(ed.date) or "3 clips")
-    alerts.set_armed(True)
-    fake, day = Fake(), date(2026, 12, 18)
-    r = daily.run(now=at("2026-12-18T14:02"), store=world, llm_transport=fake)
-    assert r.ok and r.day == day and set(r.steps) == {"generate", "publish", "audio"}, r.steps
-    assert world.val("SELECT status FROM editions") == "published"
-    n_calls = len(fake.calls)
-    r2 = daily.run(day=day, store=world, llm_transport=fake)
-    assert r2.ok and len(fake.calls) == n_calls and r2.steps["generate"].startswith("exists")
-    assert _editions(world) == 1 and voiced == [day, day]  # only this edition's audio, never all of them
-    s = alerts.read_status()
-    assert s["last_run"]["ok"] is True and s["armed"] is True and s["unacked_alerts"] == 0
-
-
-def test_daily_lite_fallback_alerts(world):
-    alerts.set_armed(True)
-    r = daily.run(day=date(2026, 12, 18), store=world, llm_transport=Fake(bad=99), audio=False)
-    assert r.ok and "lite" in r.steps["generate"]
-    assert [a["level"] for a in alerts.read_alerts()] == ["warning"]  # an edition still went out
-
-
-def test_daily_generation_total_failure_is_critical(world, monkeypatch):
-    alerts.set_armed(True)
-
-    def boom(*a, **k):
-        raise RuntimeError("db unreachable")
-
-    monkeypatch.setattr(generator, "generate", boom)
-    r = daily.run(day=date(2026, 12, 18), store=world, audio=False)
-    assert not r.ok
-    assert [(a["source"], a["level"]) for a in alerts.read_alerts()] == [("generate", "critical")]
 
 
 # ---------------------------------------------------------------- same-night catch-up
@@ -168,41 +113,66 @@ SWITCH = [
 ]
 
 
+@pytest.fixture
+def world(monkeypatch):
+    """The nightly job with stand-ins for its two steps; the real ones have their own tests."""
+    class World:
+        st, calls, result, cleaned = Store.open(), [], {"ok": True, "result": "via m", "notes": []}, []
+
+    monkeypatch.setattr(categories, "generate", lambda st, day, **k: World.calls.append(day) or {"story": World.result})
+    monkeypatch.setattr(cleanup, "run", lambda st, day: World.cleaned.append(day) or "nothing old")
+    return World
+
+
+def test_daily_disarmed_and_off_schedule_do_nothing(world):
+    assert daily.run(now=at("2026-12-18T17:00"), store=world.st).action == "skip"
+    for t in ("2026-12-18T14:00", "2026-12-21T17:00"):  # main slot, catch-up slot
+        assert daily.run(now=at(t), store=world.st).action == "disarmed"
+    plan = daily.run(now=at("2026-12-18T14:00"), dry_run=True, store=world.st)
+    assert plan.action == "dry-run" and plan.steps["story"] == "would generate"
+    assert world.calls == [] and world.cleaned == [] and alerts.read_alerts() == []
+
+
+def test_daily_full_run(world):
+    alerts.set_armed(True)
+    r = daily.run(now=at("2026-12-18T14:02"), store=world.st)
+    assert r.ok and r.steps == {"story": "via m", "cleanup": "nothing old"} and world.calls == [date(2026, 12, 18)]
+    s = alerts.read_status()
+    assert s["last_run"]["ok"] is True and s["armed"] is True and s["unacked_alerts"] == 0
+
+
+def test_cleanup_trouble_does_not_fail_the_night(world, monkeypatch):
+    alerts.set_armed(True)
+    monkeypatch.setattr(cleanup, "run", lambda st, day: 1 / 0)
+    r = daily.run(day=date(2026, 12, 18), store=world.st)
+    assert r.ok and "skipped" in r.steps["cleanup"]
+    assert [(a["source"], a["level"]) for a in alerts.read_alerts()] == [("cleanup", "warning")]
+
+
+# ---------------------------------------------------------------- same-night catch-up
 @pytest.mark.parametrize("day,main_at,catch_at", SWITCH)
 def test_catchup_skips_when_main_run_completed(world, day, main_at, catch_at):
     alerts.set_armed(True)
-    fake = Fake()
-    r = daily.run(now=at(main_at), store=world, llm_transport=fake, audio=False)
-    assert r.ok and r.action == "run" and r.day == day, r.steps
-    assert day.isoformat() in alerts.read_status()["completed_runs"]
-    n_calls = len(fake.calls)
-    c = daily.run(now=at(catch_at), store=world, llm_transport=fake, audio=False)
-    assert c.action == "skip" and c.day == day and c.steps == {} and "already completed" in c.notes[0]
-    assert len(fake.calls) == n_calls
+    r = daily.run(now=at(main_at), store=world.st)
+    assert r.ok and r.action == "run" and r.day == day and day.isoformat() in alerts.read_status()["completed_runs"]
+    c = daily.run(now=at(catch_at), store=world.st)
+    assert c.action == "skip" and c.steps == {} and "already completed" in c.notes[0] and world.calls == [day]
 
 
 @pytest.mark.parametrize("day,main_at,catch_at", SWITCH)
 def test_catchup_runs_once_when_main_was_missed(world, day, main_at, catch_at):
     alerts.set_armed(True)
-    fake = Fake()
-    c = daily.run(now=at(catch_at), store=world, llm_transport=fake, audio=False)
-    assert c.ok and c.action == "catch-up" and c.day == day, c.steps
-    assert day.isoformat() in alerts.read_status()["completed_runs"]
-    assert daily.run(now=at(catch_at), store=world, llm_transport=fake, audio=False).action == "skip"
-    assert _editions(world) == 1
+    c = daily.run(now=at(catch_at), store=world.st)
+    assert c.ok and c.action == "catch-up" and c.day == day
+    assert daily.run(now=at(catch_at), store=world.st).action == "skip" and world.calls == [day]
 
 
-def test_catchup_retries_after_a_failed_main_run(world, monkeypatch):
+def test_catchup_retries_after_a_failed_main_run(world):
     alerts.set_armed(True)
-
-    def broken(ed):
-        raise RuntimeError("no voice")
-
-    monkeypatch.setattr(render, "build_audio", broken)
-    r = daily.run(now=at("2026-12-21T15:30"), store=world, llm_transport=Fake())
+    world.result = {"ok": False, "result": "MISSING", "notes": []}
+    r = daily.run(now=at("2026-12-21T15:30"), store=world.st)
     assert not r.ok and "2026-12-21" not in (alerts.read_status().get("completed_runs") or {})
-    assert world.val("SELECT status FROM editions") == "published"  # the edition is out, only its audio is missing
-    assert [a["source"] for a in alerts.read_alerts()] == ["audio"]
-    monkeypatch.setattr(render, "build_audio", lambda ed: "3 clips")
-    c = daily.run(now=at("2026-12-21T17:00"), store=world, llm_transport=Fake())
-    assert c.ok and c.action == "catch-up" and c.steps["audio"] == "3 clips", c.steps
+    assert [a["source"] for a in alerts.read_alerts()] == ["story"]
+    world.result = {"ok": True, "result": "via m", "notes": []}
+    c = daily.run(now=at("2026-12-21T17:00"), store=world.st)
+    assert c.ok and c.action == "catch-up"

@@ -194,9 +194,12 @@ def clip_name(text: str, tempo: float | None) -> str:
 
 def load_clips(ed: Edition) -> dict[str, str]:
     """Client key -> clip file name, for the clips that are already built."""
-    d = AUDIO_DIR / ed.date.isoformat()
-    names = {k: clip_name(t, tempo) for k, (t, tempo) in clip_texts(ed).items()}
-    return {k: n for k, n in names.items() if (d / n).exists()}
+    return built_clips(clip_texts(ed), AUDIO_DIR / ed.date.isoformat())
+
+
+def built_clips(texts: dict[str, tuple[str, float | None]], out_dir: Path) -> dict[str, str]:
+    names = {k: clip_name(t, tempo) for k, (t, tempo) in texts.items()}
+    return {k: n for k, n in names.items() if (out_dir / n).exists()}
 
 
 def build_clips(ed: Edition, force: bool = False) -> dict[str, str]:

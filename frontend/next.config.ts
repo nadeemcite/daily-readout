@@ -8,6 +8,9 @@ const config: NextConfig = {
   output: "standalone",
   reactStrictMode: true,
   poweredByHeader: false,
+  async redirects() {
+    return [{ source: "/e/:path*", destination: "/", permanent: false }]; // links from the days of the one-page edition
+  },
   async rewrites() {
     if (!backend) return [];
     return [

@@ -131,7 +131,7 @@ def test_allowlisted_verified_email_gets_session_cookie(client, google):
     assert TEST_CLIENT_SECRET not in sc and "fake-access" not in sc
     # the state cookie is cleared; the session now opens pages and the API
     assert any(h.startswith(auth.STATE_COOKIE + "=") and "max-age=0" in h.lower() for h in set_cookies(r))
-    assert client.get("/api/state?date=2026-12-16").status_code == 200
+    assert client.get("/api/home").status_code == 200
     assert client.get("/login?next=/e/2026-12-16/").headers["location"] == "/e/2026-12-16/"
 
 
@@ -143,7 +143,7 @@ def test_email_case_insensitive_and_env_allowlist(client, google, monkeypatch):
     assert r.status_code == 302 and r.headers["location"] == "/"
     monkeypatch.setenv("READOUT_ALLOWED_EMAILS", "someone@example.com, other@example.com")
     assert auth.allowed_emails() == {"someone@example.com", "other@example.com"}
-    assert client.get("/api/state?date=2026-12-16").status_code == 401  # session re-checked against allowlist
+    assert client.get("/api/home").status_code == 401  # session re-checked against allowlist
 
 
 @pytest.mark.parametrize("info", [
@@ -161,7 +161,7 @@ def test_unverified_or_not_allowlisted_gets_403(client, google, info, monkeypatc
     assert r.status_code == 403 and "Access is restricted" in r.text
     assert 'href="/auth/logout"' in r.text and "Try another account" in r.text
     assert not any(h.startswith(auth.cookie_name() + "=") and "max-age=0" not in h.lower() for h in set_cookies(r))
-    assert client.get("/api/state?date=2026-12-16").status_code == 401
+    assert client.get("/api/home").status_code == 401
 
 
 def test_google_error_or_failed_exchange(client, google, monkeypatch):
@@ -186,7 +186,7 @@ def test_tampered_cookie_rejected(client):
     forged = auth._b64(json.dumps({"typ": "session", "email": ME, "iat": 1, "exp": 4102444800}).encode())
     for bad in (f"{forged}.{mac}", f"{body}.{'0' * 64}", body, v + "x", "", "a.b.c"):
         client.cookies.set(auth.cookie_name(), bad)
-        assert client.get("/api/state?date=2026-12-16").status_code == 401, bad
+        assert client.get("/api/home").status_code == 401, bad
     other = auth.sign({"typ": "session", "email": ME, "iat": int(time.time()), "exp": int(time.time()) + 60},
                       key=b"some-other-key")
     assert auth.session_email(other) is None
@@ -207,7 +207,7 @@ def test_expired_cookie_rejected(client):
 
 def test_signed_in_reader_opens_every_edition_any_time(client):
     client.cookies.set(auth.cookie_name(), auth.session_value(ME))
-    for path in ("/e/2026-12-16/", "/e/2026-12-20/", "/api/state?date=2026-12-16"):
+    for path in ("/e/2026-12-16/", "/e/2026-12-20/", "/api/home"):
         r = client.get(path)
         assert r.status_code not in (302, 401, 403), path
 
@@ -247,12 +247,12 @@ def test_safe_next_kept():
 def test_logout_clears_cookie(client, google):
     _, state = begin(client)
     client.get("/auth/google/callback", params={"code": "c", "state": state})  # real sign-in sets the cookie
-    assert client.get("/api/state?date=2026-12-16").status_code == 200
+    assert client.get("/api/home").status_code == 200
     r = client.get("/auth/logout")
     assert r.status_code == 302 and r.headers["location"] == "/login"
     sc = cookie_attrs(r, auth.cookie_name()).lower()
     assert "max-age=0" in sc or "expires=thu, 01 jan 1970" in sc
-    assert client.get("/api/state?date=2026-12-16").status_code == 401
+    assert client.get("/api/home").status_code == 401
 
 
 def test_unauthenticated_page_redirects_to_login(client):
@@ -264,9 +264,9 @@ def test_unauthenticated_page_redirects_to_login(client):
 
 
 def test_api_returns_401_json(client):
-    r = client.get("/api/state?date=2026-12-16")
+    r = client.get("/api/home")
     assert r.status_code == 401 and r.json() == {"ok": False, "error": "sign in required", "login": "/login"}
-    assert client.post("/api/submit", json={}).status_code == 401
+    assert client.post("/api/answer", json={}).status_code == 401
 
 
 def test_public_paths_stay_public(client):

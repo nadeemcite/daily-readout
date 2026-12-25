@@ -10,7 +10,7 @@ import pytest
 from pydantic import ValidationError
 from test_p2 import BANK, LOG, Fake, st  # noqa: F401  (st is a fixture)
 
-from readout import animate, generator, picker, render, scenes, wordbank
+from readout import generator, picker, render, scenes, wordbank
 from readout.config import ROOT
 from readout.schema import Panel, TechWord
 
@@ -117,44 +117,10 @@ def test_generator_falls_back_to_steps_on_bad_labels_and_picks_a_motif(st):
     assert ed.word_wall.illustration == scenes.motif_for(ed.word_wall.word, ed.word_wall.meaning)
 
 
-def test_animate_retrofit_updates_db_and_file(st, tmp_path, monkeypatch):
-    wordbank.import_bank(st, BANK, LOG)
-    day = date(2026, 12, 18)
-    generator.generate(day, store=st, transport=Tweak(tokens=["x", "y"]))  # lands on steps
-    monkeypatch.setattr(animate, "CONTENT_DIR", generator.CONTENT_DIR)
-
-    def answer(body):
-        user = body["messages"][1]["content"]
-        assert "3D 'attention' animation" in user and "panel 3" in user
-        out = {"illustration": "rocket", "tokens": ["The", "cat", "sat", "on", "mat"],
-               "panels": [{"prop": None, "sfx": None, "action": "talk", "actor": "zara"},
-                          {"prop": "book", "sfx": "WHOOSH!", "action": "run", "actor": "pixel"},
-                          {"prop": None, "sfx": None, "action": "shrug", "actor": "zara"}]}
-        return {"message": {"content": json.dumps(out)}, "prompt_eval_count": 50, "eval_count": 40, "done_reason": "stop"}
-
-    ed, usage = animate.animate(day, store=st, transport=answer)
-    assert ed.tech_word.animation == "attention" and ed.tech_word.tokens[-1] == "mat"
-    assert ed.word_wall.illustration == "rocket" and ed.comic.panels[1].sfx == "WHOOSH!"
-    row = st.one("SELECT content FROM editions WHERE edition_date = ?", (day.isoformat(),))
-    db = json.loads(row["content"]) if isinstance(row["content"], str) else row["content"]
-    assert db["tech_word"]["animation"] == "attention"
-    assert json.loads((generator.CONTENT_DIR / f"{day}.json").read_text())["word_wall"]["illustration"] == "rocket"
-    assert usage["calls"] >= 1
-
-
-def test_animate_keeps_steps_when_labels_do_not_fit(st):
-    wordbank.import_bank(st, BANK, LOG)
-    ed = generator.generate(date(2026, 12, 18), store=st, transport=Tweak()).edition
-    out = animate.AnimateOut(illustration="clock", tokens=["one"], panels=[])
-    new = animate.apply(ed, "attention", out)
-    assert new.tech_word.animation == "steps" and new.word_wall.illustration == "clock"
-    assert [p.action for p in new.comic.panels] == [p.action for p in ed.comic.panels]  # panel count mismatch: untouched
-
-
 # ---------------------------------------------------------------- rendering + assets
 def test_page_has_art_for_every_choice():
     """The generator may pick any of these, so the Next.js page needs an SVG for each."""
-    art = (ROOT.parent / "frontend/src/components/edition/art.ts").read_text(encoding="utf-8")
+    art = (ROOT.parent / "frontend/src/components/day/art.ts").read_text(encoding="utf-8")
 
     def keys(name):
         return set(json.loads(re.search(rf"export const {name}: [^=]+= (\{{.*?\n\}});", art, re.S).group(1)))
@@ -162,13 +128,3 @@ def test_page_has_art_for_every_choice():
     assert keys("WORD_ART") == set(scenes.MOTIFS)
     assert keys("BACKDROP") == set(scenes.COMIC_SCENES) and keys("PROP") == set(scenes.COMIC_PROPS)
     assert keys("PIXEL") == keys("ZARA") == {"happy", "proud", "worried", "shocked", "smug"}
-
-
-def test_frontend_lazy_loads_and_respects_reduced_motion():
-    src = ROOT.parent / "frontend" / "src"
-    tech = (src / "components" / "edition" / "Tech.tsx").read_text(encoding="utf-8")
-    assert re.search(r"\bimport\(", tech) and 'rootMargin: "300px"' in tech  # three.js loads only near the card
-    css = (src / "app" / "styles" / "edition.css").read_text(encoding="utf-8")
-    assert re.search(r"prefers-reduced-motion: reduce\)\s*\{\s*\*, \*::before, \*::after \{ animation: none", css)
-    main = (ROOT.parent / "frontend" / "src" / "tech3d" / "main.js").read_text(encoding="utf-8")
-    assert "reduced" in main and "IntersectionObserver" in main and "document.hidden" in main

@@ -1,8 +1,6 @@
-import type { MePayload } from "@/lib/types";
+import type { User } from "@/lib/types";
 
-export default function UserChip({ me }: { me: MePayload | null }) {
-  const u = me?.user;
-  if (!u) return null;
+export default function UserChip({ user: u }: { user: User }) {
   return (
     <a className="mast-user" href="/profile" title="Your profile">
       {/* eslint-disable-next-line @next/next/no-img-element */}

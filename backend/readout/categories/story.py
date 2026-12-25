@@ -7,11 +7,11 @@ from typing import Any
 
 from pydantic import Field
 
-from .. import glossary
+from .. import glossary, grading
 from ..modelcall import GenerationError
 from ..schema import GlossEntry, Strict
 from ..speech import bare, check_spoken, sentences, spoken, story_words
-from .base import Category, Ctx, WordHelp, avoid, same_words
+from .base import AnswerError, Category, Ctx, Marked, MarkOpts, WordHelp, avoid, same_words
 
 LENGTH = (120, 200)
 THEMES = (
@@ -47,6 +47,7 @@ class Help(Strict):
 
 class Story(Category[Content]):
     key, name, scored = "story", "Read-aloud story", True
+    parts = {"read": 10.0}
     draft, content, help = Draft, Content, Help
     judge = (
         "A short story read aloud by learners. accuracy: correct, natural English; the plot makes sense from start to "
@@ -103,6 +104,26 @@ class Story(Category[Content]):
         except GenerationError as e:  # the story still works; the page says the meaning isn't ready
             ask_opts["attempts"].log.append(f"glossary skipped: {e}")
             return content
+
+    def public(self, content: Content, day: date) -> dict[str, Any]:
+        return content.model_dump(mode="json", exclude={"speak"})
+
+    def mark(self, part: str, content: Content, answer: Any, old: dict[str, Any] | None, opts: MarkOpts) -> Marked:
+        """answer = {"audio": bytes, "type": mime, "seconds": float}. The recording is never stored."""
+        if not isinstance(answer, dict) or not isinstance(answer.get("audio"), bytes):
+            raise AnswerError("send a recording")
+        opts.charge()
+        tr = grading.transcribe(answer["audio"], answer["type"], seconds=answer["seconds"] or 60, day=opts.day,
+                                store=opts.store)
+        # fillers (uh, um, hmm) count as fluency, not as reading mistakes
+        said = [w for w in tr["words"] if not grading.is_filler(str(w.get("word", "")))]
+        text = " ".join(str(w["word"]) for w in said) if tr["words"] else tr["text"]
+        r = grading.find_stumbles(content.text, text, said)
+        fb = {k: r[k] for k in ("stumbles", "stumble_idx", "coverage", "accuracy", "read_words")}
+        if flu := grading.fluency(tr["words"], tr.get("events")):
+            fb["fluency"] = flu
+        return Marked({"transcript": tr["text"][:6000], "seconds": round(answer["seconds"], 1)},
+                      grading.read_points(r["coverage"], r["accuracy"], self.parts[part]), None, fb, tr["model"])
 
     def topic(self, content: Content, ctx: Ctx) -> tuple[str, str | None]:
         return ctx.theme, content.title

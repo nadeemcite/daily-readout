@@ -4,9 +4,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import AUTH
-from readout import app as appmod, auth, scoring, users
+from readout import app as appmod, auth, users
 from readout.store import Store
-from test_p3 import DAY, env  # noqa: F401 - shared fixture (generated edition + SQLite DB)
+from test_home import env, vocab, answer  # noqa: F401 - shared fixture (four categories in a SQLite DB)
 
 A, B = "alice@example.com", "bob.builder@example.org"
 
@@ -17,57 +17,11 @@ def as_user(email):
     return c
 
 
-def answer(c, key, ans):
-    return c.post("/api/response", json={"date": DAY.isoformat(), "key": key, "answer": ans})
-
-
-def state(c):
-    r = c.get(f"/api/state?date={DAY.isoformat()}")
-    assert r.status_code == 200, r.text
-    return r.json()
-
-
-def test_answers_are_private_per_user(env):  # noqa: F811
-    a, b = as_user(A), as_user(B)
-    ed = scoring.load_ctx(env.st, DAY).ed
-    qs = ed.puzzle.quiz
-    right = {str(i): q.answer for i, q in enumerate(qs)}
-    assert answer(a, "quiz", {"answers": right}).status_code == 200
-    assert state(a)["responses"]["quiz"]["score"] == 3
-    assert "quiz" not in state(b)["responses"]          # B sees nothing of A's
-    assert "quiz" not in state(env)["responses"]        # nor does the owner (script token)
-    wrong = {"0": "zzz" if qs[0].type == "blank" else (qs[0].answer + 1) % len(qs[0].options)}
-    assert answer(b, "quiz", {"answers": wrong}).status_code == 200
-    assert state(a)["responses"]["quiz"]["score"] == 3   # B's answer did not overwrite A's
-    assert state(b)["responses"]["quiz"]["score"] == 0
-    st = env.st
-    ua, ub = users.by_email(st, A), users.by_email(st, B)
-    assert st.val("SELECT COUNT(*) FROM responses WHERE user_id = ?", (ua["id"],)) == 1
-    assert st.val("SELECT COUNT(*) FROM responses WHERE user_id = ?", (ub["id"],)) == 1
-    assert st.val("SELECT COUNT(*) FROM responses WHERE user_id IS NULL") == 0
-
-
-def test_streaks_per_user_and_owner_only_side_effects(env):  # noqa: F811
-    st = env.st
-    reviews = st.val("SELECT COUNT(*) FROM word_reviews")
-    a = as_user(A)
-    answer(a, "marks", {k: True for k in scoring.MARKS})
-    s = a.post("/api/submit", json={"date": DAY.isoformat()}).json()["summary"]
-    assert s["streak"] == 1 and "words" not in s
-    assert st.val("SELECT COUNT(*) FROM word_reviews") == reviews   # owner's Lafzi bank untouched
-    assert state(a)["streak"]["current"] == 1
-    assert state(as_user(B))["streak"]["current"] == 0               # B has no streak
-    assert state(env)["streak"]["current"] == 0                      # owner neither
-    s = env.post("/api/submit", json={"date": DAY.isoformat()}).json()["summary"]  # owner submits
-    assert s["streak"] == 1
-    assert st.val("SELECT COUNT(*) FROM streaks WHERE day = ?", (DAY.isoformat(),)) == 2
-
-
 def test_profile_create_edit_and_validate(env):  # noqa: F811
     b = as_user(B)
     me = b.get("/api/me").json()
     assert me["user"]["email"] == B and me["user"]["username"] == "bob_builder" and not me["user"]["is_owner"]
-    assert me["features"] == {"wishes": False, "word_bank": False} and me["caps"]["read"] == 3
+    assert me["caps"]["read"] == 3 and me["user"]["help_lang"] is None
     r = b.patch("/api/me", json={"name": "  Bob   B ", "username": "@Bobby_1"})
     assert r.status_code == 200 and r.json()["user"]["name"] == "Bob B" and r.json()["user"]["username"] == "bobby_1"
     for bad in ("ab", "has space", "admin", "x" * 21):
@@ -79,34 +33,22 @@ def test_profile_create_edit_and_validate(env):  # noqa: F811
     r = b.patch("/api/me", json={"name": "Evil"}, headers={"Origin": "https://evil.example"})
     assert r.status_code == 403
     own = env.get("/api/me").json()
-    assert own["user"]["is_owner"] and own["caps"] == {} and own["features"]["wishes"]
+    assert own["user"]["is_owner"] and own["caps"] == {}
 
 
 def test_daily_caps_for_non_owners(env, monkeypatch):  # noqa: F811
     monkeypatch.setattr(users, "caps", lambda: {"grade": 1, "read": 1, "speak": 1})
-    b = as_user(B)
-    assert answer(b, "word", {"text": "A first fine sentence for the grader."}).status_code == 200
-    r = answer(b, "word", {"text": "A second different sentence for the grader."})
+    b, w = as_user(B), vocab(env)
+    assert answer(b, "vocabulary", "sentence", {"text": f"A first fine {w} for the grader."}).status_code == 200
+    r = answer(b, "vocabulary", "sentence", {"text": f"A second different {w} for the grader."})
     assert r.status_code == 429 and "daily limit" in r.json()["error"]
     for i in range(3):  # the owner is never capped
-        assert answer(env, "word", {"text": f"Owner sentence number {i} for the grader."}).status_code == 200
+        assert answer(env, "vocabulary", "sentence", {"text": f"Owner {w} number {i} for the grader."}).status_code == 200
     from readout import audio_server
     monkeypatch.setattr(audio_server, "speak", lambda text: b"ID3fake")
     assert b.post("/api/speak", json={"text": "hello there"}).status_code == 200
     assert b.post("/api/speak", json={"text": "hello again"}).status_code == 429
     assert b.get("/api/me").json()["usage"] == {"grade": 1, "speak": 1}
-
-
-def test_wishes_are_owner_only(env, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(appmod, "save_wish", lambda text, priority: 1)
-    assert as_user(B).post("/api/wish", json={"text": "how do GPUs work"}).status_code == 403
-    assert as_user(users.owner_email()).post("/api/wish", json={"text": "how do GPUs work"}).status_code == 201
-    assert env.post("/api/wish", json={"text": "how do GPUs work"}).status_code == 201  # script token = owner
-
-
-def test_edition_payload_has_no_owner_numbers(env):  # noqa: F811
-    j = as_user(B).get(f"/api/editions/{DAY.isoformat()}").json()
-    assert not {"streak", "best_streak", "yesterday"} & set(j["edition"]["masthead"])
 
 
 def test_open_signup_and_login_upsert(tmp_path, monkeypatch):
@@ -158,5 +100,5 @@ def test_owner_backfill_moves_legacy_rows(tmp_path):
 
 @pytest.mark.parametrize("email", [A])
 def test_token_header_acts_as_owner(env, email):  # noqa: F811
-    TestClient(appmod.app, headers=AUTH).get(f"/api/state?date={DAY.isoformat()}")
+    TestClient(appmod.app, headers=AUTH).get("/api/home")
     assert env.st.val("SELECT COUNT(*) FROM users") == 1  # only the owner: no stray users from scripts

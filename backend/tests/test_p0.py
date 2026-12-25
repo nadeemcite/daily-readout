@@ -9,7 +9,7 @@ from datetime import date
 
 def test_migrations_sqlite_idempotent():
     conn = db.connect("sqlite:///:memory:")
-    assert db.migrate(conn, "sqlite") == ["0001_init", "0002_wishes", "0003_wishes_source_edition_only", "0004_p2_generator", "0005_p3_responses", "0006_users", "0007_categories"]
+    assert db.migrate(conn, "sqlite") == ["0001_init", "0002_wishes", "0003_wishes_source_edition_only", "0004_p2_generator", "0005_p3_responses", "0006_users", "0007_categories", "0008_revision"]
     assert db.migrate(conn, "sqlite") == []
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"editions", "items", "responses", "words", "streaks", "wishes", "schema_migrations"} <= tables
@@ -97,7 +97,7 @@ def test_0003_keeps_existing_wishes():
         cur.execute("INSERT INTO schema_migrations (version) VALUES (?)", (version,))
     cur.execute("INSERT INTO wishes (text, source, priority) VALUES ('old wish', 'bob', 'high')")
     conn.commit()
-    assert db.migrate(conn, "sqlite") == ["0003_wishes_source_edition_only", "0004_p2_generator", "0005_p3_responses", "0006_users", "0007_categories"]
+    assert db.migrate(conn, "sqlite") == ["0003_wishes_source_edition_only", "0004_p2_generator", "0005_p3_responses", "0006_users", "0007_categories", "0008_revision"]
     assert tuple(conn.execute("SELECT text, source, priority FROM wishes").fetchone()) == ("old wish", "edition", "high")
     idx = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='wishes'")}
     assert "idx_wishes_queue" in idx

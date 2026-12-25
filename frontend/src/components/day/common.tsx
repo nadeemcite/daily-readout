@@ -1,6 +1,7 @@
 "use client";
 import { Fragment } from "react";
-import { useEd, useVoice } from "./context";
+import { LANGS } from "@/lib/langs";
+import { useDay, useVoice } from "./context";
 
 /** Same key as backend readout.speech.bare: edge punctuation off, lower case. */
 export const bare = (w: string) => w.replace(/^[^\p{L}\p{N}_]+|[^\p{L}\p{N}_]+$/gu, "").toLowerCase();
@@ -22,7 +23,7 @@ export function Highlight({ text, word }: { text: string; word: string }) {
 export function SpeakButton({ clip, className, label, children, as }: {
   clip: string; className: string; label?: string; children: React.ReactNode; as?: string;
 }) {
-  const { voice } = useEd();
+  const { voice } = useDay();
   const v = useVoice();
   const id = as || clip;
   const cls = [className, v.speaking === id ? "speaking" : "", v.loading === id ? "loading" : ""].filter(Boolean).join(" ");
@@ -34,17 +35,16 @@ export function SpeakButton({ clip, className, label, children, as }: {
   );
 }
 
-/** A "Got it" / "Read it" button that marks a section done (full points, saved on the server). */
-export function DoneButton({ section, children }: { section: string; children: React.ReactNode }) {
-  const { prog, mark } = useEd();
+/** Help in the reader's own language, closed until they ask for it. Nothing while they read in English only. */
+export function Help({ card, children }: { card: { help: unknown }; children: React.ReactNode }) {
+  const { lang, waiting } = useDay();
+  if (!lang || lang === "none") return null;
+  const l = LANGS[lang];
+  if (!card.help) return waiting ? <p className="help-wait" role="status">⏳ Help in {l.name} is being written. It appears here in a minute or two.</p> : null;
   return (
-    <button type="button" className={`btn btn-done${prog.done[section] ? " is-done" : ""}`} onClick={() => mark(section)}>
-      {children}
-    </button>
+    <details className="help">
+      <summary>💬 {l.help}</summary>
+      <div lang={l.code}>{children}</div>
+    </details>
   );
-}
-
-export function Svg({ html, className }: { html: string | undefined; className?: string }) {
-  // Fixed, trusted SVG art generated from backend/templates/partials (art.ts). Never user text.
-  return <span className={className} style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: html || "" }} />;
 }

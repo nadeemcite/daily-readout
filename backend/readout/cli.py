@@ -1,4 +1,4 @@
-"""Command line: readout {migrate,dbcheck,secrets,tts,serve,generate,wordbank-import,papers-sync,edition-token,link,glossary,usage,...}."""
+"""Command line: readout {migrate,dbcheck,secrets,serve,categories,daily,automation,alerts,usage,...}."""
 
 from __future__ import annotations
 
@@ -13,30 +13,12 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("dbcheck", help="test the DB connection (prints no credentials)")
     s = sub.add_parser("secrets", help="show where each secret resolves from (never values)")
     s.add_argument("--gsm", action="store_true", help="also probe Google Secret Manager")
-    t = sub.add_parser("tts", help="(re)build Phonon audio: Read-Aloud track + Word Wall clips")
-    t.add_argument("content", nargs="*", help="edition JSON files (default: all)")
-    t.add_argument("--force", action="store_true", help="rebuild even if the script did not change")
     v = sub.add_parser("serve", help="run the FastAPI app")
     v.add_argument("--host", default="127.0.0.1")
     v.add_argument("--port", type=int, default=None)
-    g = sub.add_parser("generate", help="generate, publish and voice the edition for a date")
-    g.add_argument("--date", help="YYYY-MM-DD (default: today in the configured timezone)")
-    g.add_argument("--force", action="store_true", help="regenerate an existing edition (refused if answered)")
-    g.add_argument("--lite", action="store_true", help="skip the model: deterministic lite edition")
-    g.add_argument("--no-audio", action="store_true", help="do not build the Phonon audio")
     sub.add_parser("wordbank-import", help="one-time, idempotent import of the Lafzi word bank + review log (read-only gh)")
     sub.add_parser("papers-sync", help="refresh content/papers.json from nadeemcite/research-papers")
     sub.add_parser("edition-token", help="create the readout_edition_token secret in Secret Manager if missing")
-    lk = sub.add_parser("link", help="print the clean edition link for a date (the site uses Google sign-in)")
-    lk.add_argument("--date", help="YYYY-MM-DD (default: today)")
-    an = sub.add_parser("animate", help="P4: add animation fields to an existing edition (one model call), then rebuild its audio")
-    an.add_argument("--date", help="YYYY-MM-DD (default: today)")
-    an.add_argument("--no-audio", action="store_true")
-    gl = sub.add_parser("glossary", help="add tap-a-word meanings to existing editions (one model call each), "
-                                         "then build the word clips")
-    gl.add_argument("--date", action="append", help="YYYY-MM-DD (repeatable; default: every edition without one)")
-    gl.add_argument("--force", action="store_true", help="rewrite a glossary that already exists")
-    gl.add_argument("--no-audio", action="store_true")
     u = sub.add_parser("usage", help="LLM tokens + cost for a date")
     u.add_argument("--date")
     ct = sub.add_parser("categories", help="category content: status | generate | evals (see readout/categories/)")
@@ -49,7 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     ct.add_argument("--approve", action="store_true", help="evals: let the nightly job use what passed")
     ct.add_argument("--show", action="store_true", help="evals: also print the generated text")
     # ---- P5 automation
-    dl = sub.add_parser("daily", help="the 21:00 job (gate, generate, publish, audio)")
+    dl = sub.add_parser("daily", help="the 21:00 job (content, help, audio, cleanup)")
     dl.add_argument("--dry-run", action="store_true", help="show what would happen; write nothing")
     dl.add_argument("--date", help="run for this edition date (skips the 21:00 gate, not the arm switch)")
     dl.add_argument("--now", help="pretend it is this UTC time (ISO), for checking the gate")
@@ -83,27 +65,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"gcp project: {'set' if gcp_project() else 'not set'}")
         for k, src in status(use_gsm=a.gsm).items():
             print(f"  {k:16} {src}")
-    elif a.cmd == "tts":
-        import time
-        from pathlib import Path
-
-        from . import tts
-        from .render import CONTENT_DIR, load_edition
-
-        if not tts.available():
-            print("tts: ptts or ffmpeg is not installed (uv sync --extra tts)")
-            return 1
-        for f in [Path(c) for c in a.content] or sorted(CONTENT_DIR.glob("*.json")):
-            ed = load_edition(f)
-            t0 = time.time()
-            clips = tts.build_clips(ed, force=a.force)
-            story = ""
-            if ed.read_aloud is not None:
-                m = tts.build_read_audio(ed, force=a.force)
-                story = f"{m['file']} {m['duration']:.0f}s audio + "
-            print(f"{ed.date}: {story}{len(clips)} clips, voice {tts.settings()['voice']}, {time.time() - t0:.0f}s")
-    elif a.cmd == "generate":
-        return _generate(a)
     elif a.cmd == "wordbank-import":
         from . import wordbank
         from .store import Store
@@ -119,37 +80,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"papers: {len(papers.sync())} papers -> {papers.PAPERS_FILE.name}")
     elif a.cmd == "edition-token":
         return _edition_token()
-    elif a.cmd == "link":
-        return _link(a)
-    elif a.cmd == "animate":
-        from .animate import animate
-        from .render import build_audio
-
-        day = _day(a.date)
-        ed, u = animate(day)
-        t = ed.tech_word
-        print(f"animate {day}: art {ed.word_wall.illustration}, tech {t.animation if t else '-'}"
-              f"{' ' + str(len(t.tokens)) + ' labels' if t and t.tokens else ''}, "
-              f"comic {[p.action for p in ed.comic.panels] if ed.comic else '-'}")
-        print(f"  llm today: {u['calls']} calls, ${u['cost_usd']:.4f}")
-        if not a.no_audio:
-            print(f"  audio: {build_audio(ed)}")
-    elif a.cmd == "glossary":
-        from datetime import date as _date
-
-        from . import glossary
-        from .render import CONTENT_DIR, build_audio
-
-        days = [_day(d) for d in a.date] if a.date else [_date.fromisoformat(f.stem) for f in sorted(CONTENT_DIR.glob("*.json"))]
-        for day in days:
-            try:
-                ed, n = glossary.backfill(day, force=a.force)
-            except Exception as e:  # noqa: BLE001 - report and go on to the next edition
-                print(f"glossary {day}: failed ({str(e)[:200]})")
-                continue
-            print(f"glossary {day}: {n} words" if ed.read_aloud else f"glossary {day}: no Read-Aloud story")
-            if not a.no_audio:
-                print(f"  audio: {build_audio(ed)}")
     elif a.cmd == "usage":
         from . import llm
         from .store import Store
@@ -230,44 +160,6 @@ def _day(s: str | None):
     if s:
         return date.fromisoformat(s)
     return datetime.now(local_tz(date.today())).date()
-
-
-def _generate(a: argparse.Namespace) -> int:
-    from . import generator
-    from .render import build_audio
-    from .store import Store
-
-    day = _day(a.date)
-    st = Store.open()
-    try:
-        r = generator.generate(day, store=st, force=a.force, lite=a.lite)
-    except generator.GenerationError as e:
-        print(f"generate {day}: FAILED - {e}")
-        return 1
-    for line in r.attempts:
-        print(f"  note: {line}")
-    ed = r.edition
-    print(f"generate {day}: {ed.kind} edition No. {ed.masthead.edition_no}, word '{ed.word_wall.word}', "
-          f"model {r.model or '-'} -> {r.path.relative_to(r.path.parents[2]) if r.path else '-'}")
-    u = r.usage
-    print(f"  llm: {u['calls']} calls ({u['cached']} cached), {u['prompt_tokens']} prompt + "
-          f"{u['completion_tokens']} completion tokens, ${u['cost_usd']:.4f}")
-    generator.mark_published(st, day)
-    if not a.no_audio:
-        print(f"  audio: {build_audio(ed)}")
-    return 0
-
-
-def edition_link(day) -> str:
-    """The clean edition URL. Tokens never go in URLs: readers sign in with Google."""
-    from .config import load_config
-
-    return f"{load_config()['site']['base_url'].rstrip('/')}/e/{day.isoformat()}/"
-
-
-def _link(a: argparse.Namespace) -> int:
-    sys.stdout.write(edition_link(_day(a.date)) + "\n")
-    return 0
 
 
 def _edition_token() -> int:

@@ -7,12 +7,12 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from .. import scenes
+from .. import grading, scenes
 from ..puzzles import uses_word
 from ..schema import Strict
 from ..speech import spoken
 from ..tts import SLOW_TEMPO
-from .base import Category, Ctx
+from .base import AnswerError, Category, Ctx, Marked, MarkOpts
 
 
 class Content(Strict):
@@ -36,6 +36,7 @@ class Help(Strict):
 
 class Vocabulary(Category[Content]):
     key, name, scored = "vocabulary", "Word of the day", True
+    parts = {"sentence": 10.0}
     draft = content = Content
     help = Help
     judge = (
@@ -80,6 +81,20 @@ class Vocabulary(Category[Content]):
         if uses_word(draft.meaning, ctx.word):
             raise ValueError(f'meaning must not contain "{ctx.word}"')
         return draft.model_copy(update={"word": ctx.word})
+
+    def mark(self, part: str, content: Content, answer: Any, old: dict[str, Any] | None, opts: MarkOpts) -> Marked:
+        text = " ".join(str((answer if isinstance(answer, dict) else {}).get("text") or "").split())
+        if len(text.split()) < 3:
+            raise AnswerError("Write a full sentence first.")
+        if len(text) > 400:
+            raise AnswerError("Keep the sentence under 400 characters.")
+        if old and old["answer"].get("text") == text and old["grader"] != "rules":  # same again: no new model call
+            return Marked(**old)
+        opts.charge()
+        g = grading.grade_sentence(content.word, content.meaning, text, day=opts.day, store=opts.store)
+        top = max(grading.SENTENCE_POINTS.values())
+        return Marked({"text": text}, round(self.parts[part] * g.data["points"] / top, 1), g.data["result"],
+                      {"feedback": g.data["feedback"], "better": g.data.get("better")}, g.model)
 
     def topic(self, content: Content, ctx: Ctx) -> tuple[str, str | None]:
         return content.word, None

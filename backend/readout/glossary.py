@@ -8,9 +8,7 @@ content JSON, like `readout animate`).
 
 from __future__ import annotations
 
-import json
 from datetime import date
-from pathlib import Path
 from typing import Any
 
 from pydantic import Field
@@ -85,45 +83,3 @@ def with_glossary(ed: Edition, gloss: dict[str, GlossEntry]) -> Edition:
     d = ed.model_dump(mode="json", exclude_none=True)
     d["read_aloud"]["glossary"] = {k: v.model_dump() for k, v in gloss.items()}
     return Edition.model_validate(d)
-
-
-def _content_target(path: Path) -> tuple[Path, dict[str, Any]]:
-    """The content file that actually holds read_aloud (follows `extends` for the sample editions)."""
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    while "read_aloud" not in raw and raw.get("extends"):
-        path = path.parent / f"{raw['extends']}.json"
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    return path, raw
-
-
-def backfill(day: date, *, store: Any = None, force: bool = False,
-             transport: llm.Transport | None = None) -> tuple[Edition, int]:
-    """Add a glossary to an existing edition. Returns (edition, number of words defined)."""
-    from .render import CONTENT_DIR, load_edition
-    from .store import Store
-
-    st = store or Store.open()
-    path = CONTENT_DIR / f"{day.isoformat()}.json"
-    row = st.one("SELECT id, content FROM editions WHERE edition_date = ?", (day.isoformat(),))
-    if row and row["content"]:
-        raw = row["content"]
-        ed = Edition.model_validate(json.loads(raw) if isinstance(raw, str) else raw)
-    elif path.exists():
-        ed = load_edition(path)
-    else:
-        raise FileNotFoundError(f"no edition for {day}")
-    if ed.read_aloud is None:
-        return ed, 0
-    if ed.read_aloud.glossary and not force:
-        return ed, len(ed.read_aloud.glossary)
-    gloss = make(ed, day=day, store=st, transport=transport)
-    new = with_glossary(ed, gloss)
-    if row:
-        st.run(f"UPDATE editions SET content = {st.json_param()} WHERE id = ?",
-               (new.model_dump_json(exclude_none=True), row["id"]))
-        st.commit()
-    if path.exists():
-        target, raw = _content_target(path)
-        raw["read_aloud"]["glossary"] = {k: v.model_dump() for k, v in gloss.items()}
-        target.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return new, len(gloss)

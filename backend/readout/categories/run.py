@@ -264,6 +264,16 @@ def _one(st: Store, day: date, cat: Category, langs: list[str], r: dict[str, Any
     cid, content = row
     r["ok"] = True
 
+    _add_help(st, day, cat, cid, content, langs, r, transport)
+    if audio and (n := build_audio(day, cat, content)):
+        r["result"] += f", {n}"
+
+
+def _add_help(st: Store, day: date, cat: Category, cid: int, content: Any, langs: list[str], r: dict[str, Any],
+              transport: Any = None) -> None:
+    """The missing help texts for one piece of content; the outcome goes into r."""
+    from .evals import approved
+
     done = {x["lang"] for x in st.all("SELECT lang FROM content_help WHERE content_id = ?", (cid,))}
     for lang in (x for x in langs if x not in done):
         attempts = Attempts()
@@ -277,14 +287,23 @@ def _one(st: Store, day: date, cat: Category, langs: list[str], r: dict[str, Any
             r["result"] += f", no {lang} help"
             r["notes"] += [*attempts.log, str(e)]
             continue
-        st.run(f"INSERT INTO content_help (content_id, lang, help, model) VALUES (?, ?, {st.json_param()}, ?)",
+        st.run(f"INSERT INTO content_help (content_id, lang, help, model) VALUES (?, ?, {st.json_param()}, ?) "
+               "ON CONFLICT (content_id, lang) DO NOTHING",
                (cid, lang, h.model_dump_json(), model))
         st.commit()
         done.add(lang)
     if done:
         r["result"] += f", help: {'/'.join(sorted(done))}"
-    if audio and (n := build_audio(day, cat, content)):
-        r["result"] += f", {n}"
+
+
+def help_now(st: Store, day: date, lang: str, keys: list[str], *, transport: Any = None) -> dict[str, dict[str, Any]]:
+    """Help for content that is already out: a reader just chose a language nobody used before."""
+    out: dict[str, dict[str, Any]] = {}
+    for key in keys:
+        if row := load(st, day, key):
+            r = out[key] = {"ok": True, "result": "", "notes": []}
+            _add_help(st, day, CATEGORIES[key], *row, [lang], r, transport)
+    return out
 
 
 def refill(st: Store, cat: Category, day: date, *, transport: llm.Transport | None = None) -> bool:

@@ -1,8 +1,9 @@
 "use client";
 // Puzzle Page (word search, quick quiz, spot the wrong word).
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Question } from "@/lib/types";
-import { useEd } from "./context";
+import type { PuzzlesCard } from "@/lib/types";
+import { Help, bare } from "./common";
+import { useDay } from "./context";
 
 type Cell = { r: number; c: number };
 const DIRS = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
@@ -14,10 +15,10 @@ function line(a: Cell, b: Cell): Cell[] | null {
   return Array.from({ length: Math.max(lr, lc) + 1 }, (_, i) => ({ r: a.r + i * dr, c: a.c + i * dc }));
 }
 
-function WordSearch() {
-  const { P, prog, update, setPoints, sendAnswer, ready } = useEd();
-  const grid = P.grid, n = P.edition.puzzle.grid_size, words = P.words;
-  const maxWs = P.max.ws ?? 4;
+function WordSearch({ card }: { card: PuzzlesCard }) {
+  const { send } = useDay();
+  const { grid, words, grid_size: n } = card.content;
+  const got: string[] = card.answers.ws?.answer.found || [];
   const [sel, setSel] = useState<Cell[]>([]);
   const [anchor, setAnchor] = useState<Cell | null>(null);
   const [flash, setFlash] = useState<Record<string, number>>({});
@@ -33,9 +34,9 @@ function WordSearch() {
     }
     return [];
   };
-  const found = useMemo(() => prog.found.map((f) => ({ w: f.w, cells: f.cells || locate(f.w) })),
+  const found = useMemo(() => got.map((w) => ({ w, cells: locate(w) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [prog.found]);
+    [got.join(",")]);
   const foundAt = useMemo(() => {
     const m = new Map<string, number>();
     for (const f of found) for (const p of f.cells) m.set(`${p.r},${p.c}`, words.indexOf(f.w));
@@ -46,13 +47,10 @@ function WordSearch() {
     if (!cells || cells.length < 2) return;
     const s = cells.map((p) => grid[p.r][p.c]).join("");
     const rev = [...s].reverse().join("");
-    const w = words.find((x) => (x === s || x === rev) && !prog.found.some((f) => f.w === x));
+    const w = words.find((x) => (x === s || x === rev) && !got.includes(x));
     if (!w) return;
-    const nf = [...prog.found, { w, cells }];
-    update((p) => ({ ...p, found: nf }));
     setFlash((f) => ({ ...f, [w]: (f[w] || 0) + 1 }));
-    setPoints("ws", (nf.length / words.length) * maxWs);
-    void sendAnswer("ws", { found: [w] });
+    send(card, "ws", { found: [...got, w] });
   }
 
   const target = (ev: React.PointerEvent): Cell | null => {
@@ -62,7 +60,7 @@ function WordSearch() {
   };
   const down = (ev: React.PointerEvent) => {
     const p = target(ev);
-    if (!p || !ready) return;
+    if (!p) return;
     ev.preventDefault();
     const s = st.current;
     if (s.start && !s.dragging) { // second tap of tap-tap mode
@@ -99,9 +97,9 @@ function WordSearch() {
 
   return (
     <div className="ws-wrap">
-      <h3>Word Search <small id="ws-count">{prog.found.length}/{words.length}</small></h3>
+      <h3>Word Search <small>{got.length}/{words.length}</small></h3>
       <p className="how">Drag across letters (or tap the first and last letter). Words hide in all 8 directions!</p>
-      <div className="ws" id="ws" ref={gridEl} style={{ "--n": n } as React.CSSProperties} role="grid" aria-label="Word search grid"
+      <div className="ws" ref={gridEl} style={{ "--n": n } as React.CSSProperties} role="grid" aria-label="Word search grid"
         onPointerDown={down} onPointerMove={move}>
         {grid.map((row, r) => row.map((ch, c) => {
           const k = `${r},${c}`, fi = foundAt.get(k);
@@ -110,9 +108,9 @@ function WordSearch() {
           return <button type="button" key={k} className={cls} data-r={r} data-c={c} tabIndex={-1}>{ch}</button>;
         }))}
       </div>
-      <ul className="ws-list" id="ws-list">
-        {P.edition.puzzle.word_search.map((ww) => (
-          <li key={ww.word} data-word={ww.word.toUpperCase()} className={prog.found.some((f) => f.w === ww.word.toUpperCase()) ? "found" : undefined}>
+      <ul className="ws-list">
+        {card.content.word_search.map((ww) => (
+          <li key={ww.word} data-word={ww.word.toUpperCase()} className={got.includes(ww.word.toUpperCase()) ? "found" : undefined}>
             <b>{ww.word.toUpperCase()}</b><small>{ww.clue}</small>
           </li>
         ))}
@@ -121,25 +119,22 @@ function WordSearch() {
   );
 }
 
-/** First answer to each question counts. */
-export function Quiz({ qs, onAll }: { qs: Question[]; onAll?: () => void }) {
-  const { prog, update, setPoints, sendAnswer, ready } = useEd();
-  const store = prog.quiz, chosen = prog.quizChosen;
+/** The first answer to each question counts. */
+function Quiz({ card }: { card: PuzzlesCard }) {
+  const { send } = useDay();
+  const qs = card.content.quiz;
+  const chosen: Record<string, number | string> = card.answers.quiz?.answer.picks || {};
   const [blanks, setBlanks] = useState<Record<number, string>>({});
-
-  function record(qi: number, ok: boolean, pick: number | string) {
-    if (!ready || qi in store) return;
-    const ns = { ...store, [qi]: ok }, nc = { ...chosen, [qi]: pick };
-    update((p) => ({ ...p, quiz: ns, quizChosen: nc }));
-    setPoints("quiz", Object.values(ns).filter(Boolean).length);
-    void sendAnswer("quiz", { answers: { [qi]: pick } });
-    if (Object.keys(ns).length === qs.length) onAll?.();
-  }
+  const right = (qi: number) => {
+    const q = qs[qi], v = chosen[qi];
+    return q.type === "mcq" ? v === q.answer : [q.answer, ...q.accept].some((x) => x.toLowerCase() === String(v).toLowerCase());
+  };
+  const record = (qi: number, pick: number | string) => { if (!(qi in chosen)) send(card, "quiz", { picks: { ...chosen, [qi]: pick } }); };
 
   return (
-    <ol className="quiz" data-quiz="main">
+    <ol className="quiz">
       {qs.map((q, qi) => {
-        const done = qi in store, ok = store[qi], pick = chosen[qi];
+        const done = qi in chosen, ok = done && right(qi), pick = chosen[qi];
         const why = done ? `${ok ? "✅ Correct! " : `❌ Answer: ${q.type === "blank" ? q.answer : q.options[q.answer]}. `}${q.why}` : null;
         return (
           <li className="q" data-q={qi} key={qi}>
@@ -149,7 +144,7 @@ export function Quiz({ qs, onAll }: { qs: Question[]; onAll?: () => void }) {
                 <div className="opts">
                   {q.options.map((o, oi) => (
                     <button type="button" key={oi} className={["opt", done && oi === q.answer ? "right" : "", done && oi === pick && oi !== q.answer ? "wrong" : ""].filter(Boolean).join(" ")}
-                      disabled={done} onClick={() => record(qi, oi === q.answer, oi)}>{o}</button>
+                      disabled={done} onClick={() => record(qi, oi)}>{o}</button>
                   ))}
                 </div>
               </>
@@ -161,7 +156,7 @@ export function Quiz({ qs, onAll }: { qs: Question[]; onAll?: () => void }) {
                   ev.preventDefault();
                   const v = (blanks[qi] || "").trim();
                   if (!v) return;
-                  record(qi, [q.answer, ...q.accept].map((x) => x.toLowerCase()).includes(v.toLowerCase()), v);
+                  record(qi, v);
                 }}>
                   <p>{a}<input type="text" aria-label="fill in the blank" autoComplete="off" autoCapitalize="off" spellCheck={false} size={10}
                     className={done ? (ok ? "right" : "wrong") : undefined} readOnly={done} value={val}
@@ -178,32 +173,25 @@ export function Quiz({ qs, onAll }: { qs: Question[]; onAll?: () => void }) {
   );
 }
 
-function Spot() {
-  const { P, prog, update, setPoints, sendAnswer, ready } = useEd();
-  const spots = P.edition.puzzle.spot_the_wrong_word;
-  const maxSpot = P.max.spot ?? 2;
-  const pick = (si: number, w: string) => {
-    if (!ready || si in prog.spot) return;
-    const ok = w === spots[si].wrong.toLowerCase();
-    const ns: Record<string, { ok: boolean; w: string }> = { ...prog.spot, [si]: { ok, w } };
-    update((p) => ({ ...p, spot: ns }));
-    setPoints("spot", Object.values(ns).filter((x) => x.ok).length * (maxSpot / spots.length));
-    void sendAnswer("spot", { picks: { [si]: w } });
-  };
+function Spot({ card }: { card: PuzzlesCard }) {
+  const { send } = useDay();
+  const spots = card.content.spot_the_wrong_word;
+  const picks: Record<string, string> = card.answers.spot?.answer.picks || {};
+  const pick = (si: number, w: string) => { if (!(si in picks)) send(card, "spot", { picks: { ...picks, [si]: w } }); };
   return (
     <div className="spot-box">
       <h3>Spot the Wrong Word 🕵️</h3>
       <p className="how">One word in each sentence doesn&apos;t belong. Tap it!</p>
       {spots.map((s, si) => {
-        const got = prog.spot[si];
+        const wrong = bare(s.wrong), got = si in picks ? { w: picks[si], ok: picks[si] === wrong } : null;
         return (
           <div className="spot" data-s={si} key={si}>
             <p>{s.sentence.split(" ").map((word, wi) => {
-              const key = word.toLowerCase().replace(/[.,]/g, "");
-              const cls = ["sw", got && key === s.wrong.toLowerCase() ? "right" : "", got && !got.ok && key === got.w ? "wrong" : ""].filter(Boolean).join(" ");
+              const key = bare(word);
+              const cls = ["sw", got && key === wrong ? "right" : "", got && !got.ok && key === got.w ? "wrong" : ""].filter(Boolean).join(" ");
               return <span key={wi}><button type="button" className={cls} disabled={!!got} onClick={() => pick(si, key)}>{word}</button> </span>;
             })}</p>
-            {got ? <p className={`why${got.ok ? "" : " bad"}`}>{got.ok ? "🕵️ Caught it! " : `Not quite — it was “${s.wrong}”. `}Better: “{s.fix}”. {s.why}</p> : null}
+            {got ? <p className={`why${got.ok ? "" : " bad"}`}>{got.ok ? "🕵️ Caught it! " : `Not quite: it was “${s.wrong}”. `}Better: “{s.fix}”. {s.why}</p> : null}
           </div>
         );
       })}
@@ -211,27 +199,24 @@ function Spot() {
   );
 }
 
-export function Puzzles() {
-  const { P, prog, markDone, ready } = useEd();
-  const pz = P.edition.puzzle;
-  useEffect(() => {
-    if (!ready || prog.done.puzzles) return;
-    if (Object.keys(prog.quiz).length === pz.quiz.length && Object.keys(prog.spot).length === pz.spot_the_wrong_word.length
-      && prog.found.length >= Math.ceil(P.words.length / 2)) markDone("puzzles");
-  }, [ready, prog.quiz, prog.spot, prog.found, prog.done.puzzles, pz, P.words.length, markDone]);
+export function Puzzles({ card }: { card: PuzzlesCard }) {
+  const n = Object.keys(card.answers.quiz?.answer.picks || {}).length;
   return (
-    <section className="card c-puzzle span-12" id="puzzles" data-section="puzzles">
-      <span className="label">🧩 Puzzle Page</span>
+    <section className="card c-puzzle span-12" id="puzzles">
+      <span className="label">🧩 Puzzles</span>
       <div className="puzzle-grid">
-        <WordSearch />
+        <WordSearch card={card} />
         <div className="side">
           <div className="quiz-box">
-            <h3>Quick Quiz <small id="quiz-count">{Object.keys(prog.quiz).length}/{pz.quiz.length}</small></h3>
-            <Quiz qs={pz.quiz} />
+            <h3>Quick Quiz <small>{n}/{card.content.quiz.length}</small></h3>
+            <Quiz card={card} />
           </div>
-          <Spot />
+          <Spot card={card} />
         </div>
       </div>
+      <Help card={card}>
+        <ul className="help-words">{card.help?.words.map((w) => <li key={w.word}><b lang="en">{w.word}</b> {w.meaning}</li>)}</ul>
+      </Help>
     </section>
   );
 }

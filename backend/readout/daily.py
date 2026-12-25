@@ -3,10 +3,8 @@
   gate      the timer fires at 14:00, 15:30 and 17:00 UTC; the slot that is 21:00 local for that date runs
             (schedule.slot). The one at 22:30 local is a same-night catch-up: it runs only if that date's
             run did not complete (downtime), else it skips at once. Nothing happens unless armed.
-  generate  up to three tries across the models, then the lite fallback: an edition is never missed
-  publish   mark the edition published (the site reads it from the database)
-  audio     Phonon story track + clips for this edition
-  categories  the new content, one category at a time (readout/categories/); stage 3 of the replan shows it
+  content   one category at a time: English content, help per language in use, Phonon audio (categories/run.py)
+  cleanup   delete what is older than 14 days (cleanup.py)
 
 Every step's outcome goes to data/status.json; failures go to data/alerts.jsonl. Re-running the same date
 is safe: nothing is generated twice.
@@ -19,9 +17,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Any
 
-from . import alerts, generator, schedule
-from .schema import Edition
-from .store import Store, as_json
+from . import alerts, schedule
+from .store import Store
 
 
 @dataclass
@@ -40,14 +37,6 @@ class Report:
     def as_dict(self) -> dict[str, Any]:
         return {"date": self.day.isoformat() if self.day else None, "action": self.action, "ok": self.ok,
                 "steps": self.steps, "notes": self.notes}
-
-
-def _load(st: Store, day: date) -> tuple[Edition, str | None] | None:
-    row = st.one("SELECT content, content_model FROM editions WHERE edition_date = ?", (day.isoformat(),))
-    if not row:
-        return None
-    c = row["content"]
-    return Edition.model_validate(c if isinstance(c, dict) else as_json(c)), row.get("content_model")
 
 
 def completed(day: date) -> bool:
@@ -92,10 +81,8 @@ def run(*, now: datetime | None = None, day: date | None = None, dry_run: bool =
         return rep
     try:
         st = store or Store.open()
-        try:
-            _run(rep, day, audio=audio, st=st, llm_transport=llm_transport)
-        finally:  # the old page and the new categories never stop each other
-            _categories(rep, day, audio=audio, st=st, llm_transport=llm_transport)
+        _content(rep, day, audio=audio, st=st, llm_transport=llm_transport)
+        _cleanup(rep, day, st)
     except Exception as e:  # noqa: BLE001 - never die silently
         rep.step("crash", f"{type(e).__name__}: {e}", failed=True)
         alerts.alert("daily", f"daily job crashed: {type(e).__name__}: {e}", day=day)
@@ -112,46 +99,7 @@ def run(*, now: datetime | None = None, day: date | None = None, dry_run: bool =
     return rep
 
 
-def _run(rep: Report, day: date, *, audio: bool, st: Store, llm_transport: Any) -> None:
-    # generate (retry + lite live in generator.generate)
-    loaded = _load(st, day)
-    if loaded:
-        ed, _ = loaded
-        rep.step("generate", f"exists ({ed.kind}, No. {ed.masthead.edition_no})")
-    else:
-        try:
-            res = generator.generate(day, store=st, transport=llm_transport)
-        except Exception as e:  # noqa: BLE001 - one more try forcing the lite edition
-            rep.notes.append(f"generate failed ({str(e)[:200]}); trying the lite edition")
-            try:
-                res = generator.generate(day, store=st, lite=True, transport=llm_transport)
-            except Exception as e2:  # noqa: BLE001
-                rep.step("generate", f"{e2}", failed=True)
-                alerts.alert("generate", f"no edition for {day}: {e2}", level="critical", day=day)
-                return
-        ed = res.edition
-        rep.notes += res.attempts
-        rep.step("generate", f"{ed.kind} No. {ed.masthead.edition_no} via {res.model or 'lite'}")
-        if ed.kind == "lite":
-            alerts.alert("generate", f"{day}: models failed, the lite edition went out", level="warning", day=day)
-
-    generator.mark_published(st, day)
-    rep.step("publish", "published")
-
-    if not audio:
-        rep.step("audio", "skipped")
-        return
-    try:
-        from .render import build_audio
-
-        rep.step("audio", build_audio(ed))
-    except Exception as e:  # noqa: BLE001 - the page still works: it asks the audio server for clips
-        rep.step("audio", str(e), failed=True)
-        alerts.alert("audio", f"audio build failed: {e}", day=day)
-
-
-def _categories(rep: Report, day: date, *, audio: bool, st: Store, llm_transport: Any) -> None:
-    """The new per-category content. Nothing shows it yet (the home page that does is replan stage 3)."""
+def _content(rep: Report, day: date, *, audio: bool, st: Store, llm_transport: Any) -> None:
     from .categories import run as categories
 
     for key, r in categories.generate(st, day, transport=llm_transport, audio=audio).items():
@@ -163,18 +111,30 @@ def _categories(rep: Report, day: date, *, audio: bool, st: Store, llm_transport
             alerts.alert(key, f"{day}: the models failed for {key}, a spare went out", level="warning", day=day)
 
 
+def _cleanup(rep: Report, day: date, st: Store) -> None:
+    from . import cleanup
+
+    try:
+        rep.step("cleanup", cleanup.run(st, day))
+    except Exception as e:  # noqa: BLE001 - old content staying one more day must not fail the night
+        st.rollback()
+        rep.step("cleanup", f"skipped: {e}")
+        alerts.alert("cleanup", f"14-day cleanup failed: {e}", level="warning", day=day)
+
+
 def _plan(rep: Report, day: date, now: datetime, is_armed: bool, store: Store | None) -> Report:
     """--dry-run: what would happen. Reads only."""
     rep.action = "dry-run"
     rep.step("armed", "yes" if is_armed else "NO (a real run would stop here)")
     try:
-        loaded = _load(store or Store.open(), day)
+        st = store or Store.open(migrate=False)
+        have = {r["category"] for r in st.all("SELECT category FROM daily_content WHERE day = ?", (day.isoformat(),))}
     except Exception as e:  # noqa: BLE001
         rep.step("db", f"unreachable: {e}", failed=True)
         return rep
-    if loaded:
-        rep.step("generate", f"exists ({loaded[0].kind}) - would skip")
-    else:
-        rep.step("generate", "would generate (models, then lite fallback)")
+    from .categories import CATEGORIES, run as categories
+
+    for key in CATEGORIES:
+        rep.step(key, "exists" if key in have else "would generate" if categories.users_of(st, key) else "nobody has it on")
     rep.notes.append("next real runs (UTC): " + ", ".join(f"{x:%Y-%m-%d %H:%M}" for x in schedule.next_runs(now)))
     return rep

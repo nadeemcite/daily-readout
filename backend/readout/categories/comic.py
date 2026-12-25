@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 
 from pydantic import Field
 
@@ -51,6 +52,9 @@ class Comic(Category[Content]):
         if not uses_word(said, ctx.word):
             raise ValueError(f'the dialogue must use the exact word "{ctx.word}"')
         return Content(**draft.model_dump(), word=ctx.word)
+
+    def public(self, content: Content, day: date) -> dict[str, Any]:
+        return content.model_dump(mode="json", exclude_none=True, exclude={"plan"})
 
     def topic(self, content: Content, ctx: Ctx) -> tuple[str, str | None]:
         return content.word, content.title

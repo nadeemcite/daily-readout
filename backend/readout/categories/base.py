@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Generic, TypeVar
@@ -60,6 +61,27 @@ class WordHelp(Strict):
 C = TypeVar("C", bound=BaseModel)
 
 
+class AnswerError(ValueError):
+    """An answer that cannot be marked; the message is shown to the reader."""
+
+
+@dataclass
+class Marked:
+    """One marked answer. score is out of the category's points for that part."""
+    answer: dict[str, Any]
+    score: float
+    result: str | None = None  # missed | close | correct, for the revision list
+    feedback: dict[str, Any] | None = None
+    grader: str | None = None
+
+
+@dataclass
+class MarkOpts:
+    day: date
+    store: Any = None
+    charge: Callable[[], None] = lambda: None  # called right before a paid model call; raises when over the limit
+
+
 class Category(Generic[C]):
     key: str
     name: str
@@ -69,7 +91,18 @@ class Category(Generic[C]):
     help: type[BaseModel]
     judge: str                      # what the eval judge must look for
     cases: tuple[Ctx, ...]
+    parts: dict[str, float] = {}    # what the reader answers -> points; 10 in total for a scored category
 
+    # ---- the page
+    def public(self, content: C, day: date) -> dict[str, Any]:
+        """What the page gets."""
+        return content.model_dump(mode="json", exclude_none=True)
+
+    def mark(self, part: str, content: C, answer: Any, old: dict[str, Any] | None, opts: MarkOpts) -> Marked:
+        """Mark one answer. `old` is the stored one ({answer, score, result, feedback, grader}) or None."""
+        raise AnswerError("nothing to answer here")
+
+    # ---- the nightly job
     def prompt(self, ctx: Ctx) -> str:
         raise NotImplementedError
 
