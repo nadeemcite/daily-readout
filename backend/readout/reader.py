@@ -1,6 +1,7 @@
 """What one reader sees and does: the cards for a day, answers, score, streak.
 
-- The reading day is the newest day that has content (it changes at 21:00, when the nightly job runs).
+- The reading day is the newest day with content that has started where the reader is (`local`, from their browser). The next
+  day's content is made earlier and stays hidden until then.
 - Streak: any answer in a scoring category, or one revised word, counts for the reading day, also when the answer is to
   an older day's content.
 - Score: every scoring category gives up to 10 points. A day's total is out of the scoring categories the reader had on
@@ -10,12 +11,14 @@ Rows in `streaks` are kept for ever; content and answers go after KEEP_DAYS (cle
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from . import inbox, revision
 from .categories import CATEGORIES, DEFAULTS
 from .categories.base import MarkOpts
+from .config import local_tz
 from .speech import sentence_ids, spoken
 from .store import Store, as_date, as_json
 
@@ -29,8 +32,24 @@ class ReaderError(ValueError):
 
 
 # ---------------------------------------------------------------- days
-def reading_day(st: Store) -> date | None:
-    return as_date(st.val("SELECT MAX(day) FROM daily_content"))
+def clock() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def local_day(tz: str | None) -> date:
+    """Today's date in the browser's timezone; India's for an unknown one."""
+    now = clock()
+    try:
+        return now.astimezone(ZoneInfo(tz or "")).date()
+    except (ValueError, OSError, LookupError):
+        return now.astimezone(local_tz(now.date())).date()
+
+
+def reading_day(st: Store, local: date | None = None) -> date | None:
+    """Without `local`: the newest day there is."""
+    if local is None:
+        return as_date(st.val("SELECT MAX(day) FROM daily_content"))
+    return as_date(st.val("SELECT MAX(day) FROM daily_content WHERE day <= ?", (local.isoformat(),)))
 
 
 def _day_before(st: Store, day: date) -> date | None:
@@ -61,11 +80,11 @@ def _row(st: Store, uid: int, day: date | None) -> dict[str, Any] | None:
     return st.one("SELECT * FROM streaks WHERE user_id = ? AND day = ?", (uid, day.isoformat())) if day else None
 
 
-def _score(st: Store, uid: int, day: date) -> dict[str, Any]:
+def _score(st: Store, uid: int, day: date, today: date | None) -> dict[str, Any]:
     """{score, max, categories: {key: [points, out of]}} from what is stored now."""
     row = _row(st, uid, day)
     frozen = (as_json(row["summary"]) or {}).get("categories") if row and row["summary"] else None
-    if frozen and day != reading_day(st):
+    if frozen and day != today:
         keys = list(frozen)
     else:
         there = {r["category"] for r in st.all("SELECT category FROM daily_content WHERE day = ?", (day.isoformat(),))}
@@ -77,9 +96,9 @@ def _score(st: Store, uid: int, day: date) -> dict[str, Any]:
             "categories": cats}
 
 
-def _save_day(st: Store, uid: int, day: date, *, active: bool) -> None:
+def _save_day(st: Store, uid: int, day: date, today: date | None, *, active: bool) -> None:
     """Write the day's score; `active` also counts the day for the streak. Doesn't commit."""
-    row, s = _row(st, uid, day), _score(st, uid, day)
+    row, s = _row(st, uid, day), _score(st, uid, day, today)
     done, current = bool(row and row["completed"]), int(row["current_streak"]) if row else 0
     if active and not done:
         before = _row(st, uid, _day_before(st, day))
@@ -93,17 +112,17 @@ def _save_day(st: Store, uid: int, day: date, *, active: bool) -> None:
            (uid, day.isoformat(), int(done), s["score"], s["max"], current, best, json.dumps({"categories": s["categories"]})))
 
 
-def rescore_today(st: Store, uid: int) -> None:
+def rescore_today(st: Store, uid: int, local: date | None = None) -> None:
     """After a change of categories: today's total follows, older days stay."""
-    day = reading_day(st)
+    day = reading_day(st, local)
     if _row(st, uid, day):
-        _save_day(st, uid, day, active=False)  # type: ignore[arg-type]
+        _save_day(st, uid, day, day, active=False)  # type: ignore[arg-type]
         st.commit()
 
 
-def streak(st: Store, uid: int) -> dict[str, Any]:
+def streak(st: Store, uid: int, local: date | None = None) -> dict[str, Any]:
     """`current` still shows yesterday's streak until today is missed; `today` = already counted."""
-    day = reading_day(st)
+    day = reading_day(st, local)
     row = _row(st, uid, day)
     today = bool(row and row["completed"])
     if not today:
@@ -112,7 +131,8 @@ def streak(st: Store, uid: int) -> dict[str, Any]:
             "best": int(st.val("SELECT COALESCE(MAX(best_streak), 0) FROM streaks WHERE user_id = ?", (uid,)))}
 
 
-def answer(st: Store, user: dict[str, Any], content_id: int, part: str, raw: Any, charge: Any = lambda: None) -> dict[str, Any]:
+def answer(st: Store, user: dict[str, Any], content_id: int, part: str, raw: Any, charge: Any = lambda: None,
+           local: date | None = None) -> dict[str, Any]:
     """Mark, store (the better of two tries counts), then update score, streak and the revision list."""
     uid = int(user["id"])
     row = st.one("SELECT day, category, content FROM daily_content WHERE id = ?", (content_id,))
@@ -120,6 +140,8 @@ def answer(st: Store, user: dict[str, Any], content_id: int, part: str, raw: Any
         raise ReaderError("this page has changed, please reload", 404)
     day, cat = as_date(row["day"]), CATEGORIES[row["category"]]
     assert day is not None
+    if local and day > local:
+        raise ReaderError("this day has not started yet", 404)
     content = cat.content.model_validate(as_json(row["content"]))
     old = _answers(st, uid, day).get(cat.key, {}).get(part)
     new = cat.mark(part, content, raw, old, MarkOpts(day, st, charge))
@@ -132,28 +154,28 @@ def answer(st: Store, user: dict[str, Any], content_id: int, part: str, raw: Any
                "grader_model = excluded.grader_model",
                (uid, content_id, part, json.dumps(new.answer, ensure_ascii=False), new.score, top, new.result,
                 json.dumps(new.feedback, ensure_ascii=False) if new.feedback else None, new.grader))
-    today = reading_day(st) or day
+    today = reading_day(st, local) or day
     if cat.key == "vocabulary" and new.result:
         help_ = _help(st, [content_id], user.get("help_lang")).get(content_id) or {}
         revision.enroll(st, uid, today, word=content.word, meaning=content.meaning, examples=content.examples,
                         help_meaning=help_.get("meaning"), result=new.result)
     if day != today:
-        _save_day(st, uid, day, active=False)
-    _save_day(st, uid, today, active=True)
+        _save_day(st, uid, day, today, active=False)
+    _save_day(st, uid, today, today, active=True)
     st.commit()
     return {"answer": new.answer, "score": new.score, "max": top, "result": new.result, "feedback": new.feedback,
             "grader": new.grader, "best": max(new.score, old["score"] if old else 0.0),
-            "day_score": _score(st, uid, day), "streak": streak(st, uid)}
+            "day_score": _score(st, uid, day, today), "streak": streak(st, uid, local)}
 
 
-def revise(st: Store, user: dict[str, Any], word_id: int, said: str) -> dict[str, Any]:
-    uid, day = int(user["id"]), reading_day(st) or date.today()
+def revise(st: Store, user: dict[str, Any], word_id: int, said: str, local: date | None = None) -> dict[str, Any]:
+    uid, day = int(user["id"]), reading_day(st, local) or date.today()
     r = revision.check(st, uid, day, word_id, said)
     if r is None:
         raise ReaderError("this word is already done for today", 409)
-    _save_day(st, uid, day, active=True)
+    _save_day(st, uid, day, day, active=True)
     st.commit()
-    return {**r, "streak": streak(st, uid)}
+    return {**r, "streak": streak(st, uid, local)}
 
 
 # ---------------------------------------------------------------- the page
@@ -187,17 +209,20 @@ def _history(st: Store, uid: int, last: date) -> list[dict[str, Any]]:
     """The days still open, newest first, with how the reader did."""
     since = (last - timedelta(days=KEEP_DAYS - 1)).isoformat()
     mine = {as_date(r["day"]): r for r in st.all("SELECT * FROM streaks WHERE user_id = ? AND day >= ?", (uid, since))}
-    days = [as_date(r["day"]) for r in st.all("SELECT DISTINCT day FROM daily_content WHERE day >= ? ORDER BY day DESC", (since,))]
+    days = [as_date(r["day"]) for r in st.all("SELECT DISTINCT day FROM daily_content WHERE day >= ? AND day <= ? ORDER BY day DESC",
+                                        (since, last.isoformat()))]
     return [{"day": d.isoformat(), "done": bool(r and r["completed"]), "score": r and r["score"], "max": r and r["max_score"]}
             for d in days if d for r in (mine.get(d),)]
 
 
-def page(st: Store, user: dict[str, Any], day: date | None = None) -> dict[str, Any]:
+def page(st: Store, user: dict[str, Any], day: date | None = None, local: date | None = None) -> dict[str, Any]:
     """Everything the home page (or an older day's page) shows this reader."""
-    uid, today = int(user["id"]), reading_day(st)
-    streak_, keys = streak(st, uid), categories_of(st, uid)
+    uid, today = int(user["id"]), reading_day(st, local)
+    streak_, keys = streak(st, uid, local), categories_of(st, uid)
+    if day and local and day > local:
+        raise ReaderError("this day has not started yet", 404)
     day = day or today
-    out: dict[str, Any] = {"ok": True, "user": user, "today": today and today.isoformat(), "day": None, "streak": streak_,
+    out: dict[str, Any] = {"ok": True, "user": user, "today": today and today.isoformat(), "local": local and local.isoformat(), "day": None, "streak": streak_,
                            "cards": [], "days": _history(st, uid, today) if today else [], "score": None,
                            "revision": revision.cards(st, uid, today or date.today()),
                            "asked": inbox.page(st, user, day)}
@@ -216,4 +241,4 @@ def page(st: Store, user: dict[str, Any], day: date | None = None) -> dict[str, 
             card.update(id=int(r["id"]), content=cat.public(content, day), help=help_.get(int(r["id"])), parts=cat.parts,
                         media=_media(day, k, content), answers=got.get(k, {}))
         out["cards"].append(card)
-    return {**out, "day": day.isoformat(), "score": _score(st, uid, day)}
+    return {**out, "day": day.isoformat(), "score": _score(st, uid, day, today)}

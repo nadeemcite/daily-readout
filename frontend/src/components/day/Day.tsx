@@ -2,6 +2,7 @@
 import type { Card, HomePayload, NoCard } from "@/lib/types";
 import { AskBox, YouAsked } from "./Asked";
 import { Board, Slot } from "./Board";
+import { Clock } from "./Clock";
 import { Comic } from "./Comic";
 import { DayProvider, useDay } from "./context";
 import { Interview } from "./Interview";
@@ -43,6 +44,7 @@ function Body() {
   return (
     <>
       <Masthead />
+      <Clock />
       <Days />
       {problem ? <div className="load-warn" role="alert">⚠️ {problem}</div> : null}
       <Board key={H.cards.map((c) => c.key).join()}>
@@ -51,7 +53,7 @@ function Body() {
         <Slot cost={80}><YouAsked /></Slot>
         {H.cards.map((c) => <Slot key={`${c.key}${c.id}`} wide={c.id !== null && WIDE.has(c.key)} cost={COST[c.key]}><OneCard card={c} /></Slot>)}
         {H.day === H.today ? <Slot cost={50}><AskBox /></Slot> : null}
-        {H.day ? null : <Slot wide><p className="card">The first edition arrives tonight. Come back tomorrow!</p></Slot>}
+        {H.day ? null : <Slot wide><p className="card">The first cards arrive soon. Come back tomorrow!</p></Slot>}
       </Board>
       <footer className="foot">
         <p>Each day stays open for 14 days. Your streak, scores and word list are kept.</p>

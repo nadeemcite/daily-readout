@@ -36,7 +36,7 @@ def _remember_edition(st: Store, day: date, c: dict) -> None:
 def run(st: Store, day: date) -> str:
     """Counted back from the newest content, so nights without new content never empty the site."""
     newest = min(day, reading_day(st) or day)
-    first = newest - timedelta(days=KEEP_DAYS - 1)  # the oldest day that stays
+    first = newest - timedelta(days=KEEP_DAYS)  # the oldest day that stays: one extra, the newest has not started everywhere
     for r in st.all("SELECT edition_date, content FROM editions"):
         _remember_edition(st, as_date(r["edition_date"]), as_json(r["content"]))  # type: ignore[arg-type]
     gone = st.run("DELETE FROM daily_content WHERE day < ?", (first.isoformat(),))

@@ -31,9 +31,9 @@ def main(argv: list[str] | None = None) -> int:
     ct.add_argument("--approve", action="store_true", help="evals: let the nightly job use what passed")
     ct.add_argument("--show", action="store_true", help="evals: also print the generated text")
     # ---- P5 automation
-    dl = sub.add_parser("daily", help="the 21:00 job (content, help, audio, cleanup)")
+    dl = sub.add_parser("daily", help="the daily job (content, help, audio, cleanup)")
     dl.add_argument("--dry-run", action="store_true", help="show what would happen; write nothing")
-    dl.add_argument("--date", help="run for this edition date (skips the 21:00 gate, not the arm switch)")
+    dl.add_argument("--date", help="run for this date (still needs the arm switch)")
     dl.add_argument("--now", help="pretend it is this UTC time (ISO), for checking the gate")
     dl.add_argument("--no-audio", action="store_true")
     am = sub.add_parser("automation", help="P5: status | arm | disarm (the timer no-ops while disarmed)")

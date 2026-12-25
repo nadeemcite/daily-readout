@@ -118,11 +118,10 @@ secrets:
   google_client_id:     {env: GOOGLE_OAUTH_CLIENT_ID,     gsm: google_oauth_client_id}
   google_client_secret: {env: GOOGLE_OAUTH_CLIENT_SECRET, gsm: google_oauth_client_secret}
 
-# Automation (P5). A systemd user timer fires at 14:00, 15:30 and 17:00 UTC; `readout daily` runs only when it is
-# run_at in Nadeem's local timezone for that date (see timezone_schedule), so the ICT->IST switch on
-# 21 Dec 2026 needs no edit. Nothing runs until `readout automation arm`.
+# Automation (P5). `readout daily` makes the day that is running in day_zone, or the next one when it starts within lead_hours.
+# So 13:00 and 14:00 UTC make the day that starts in Japan at 15:00 UTC, and 17:00 UTC adds what readers changed since.
+# Nothing runs until `readout automation arm`. The timer unit must have the same times.
 automation:
-  run_at: "21:00"
-  window_minutes: 45          # accept a late timer start up to 21:44 local (catch-up: 22:30-23:14)
-  catchup_at: "22:30"         # same-night catch-up, only if that date's run did not complete
-  fire_utc: ["14:00", "15:30", "17:00"]
+  day_zone: "Asia/Tokyo"
+  lead_hours: 3
+  fire_utc: ["13:00", "14:00", "17:00"]

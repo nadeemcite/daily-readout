@@ -1,7 +1,7 @@
 """The reader's page: cards, answers, score, streak, revision, languages, categories, cleanup. No real model is called."""
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from conftest import AUTH
@@ -37,6 +37,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(tts, "AUDIO_DIR", tmp_path / "audio")
     monkeypatch.setattr(tts, "CACHE_DIR", tmp_path / "tts-cache")
     monkeypatch.setattr(modelcall, "BUSY_WAIT_S", 0)
+    monkeypatch.setattr(reader, "clock", lambda: datetime(2027, 6, 1, tzinfo=timezone.utc))  # every test day has started
     monkeypatch.setattr(evals, "approved", lambda cat, models, lang=None: models)
     url = f"sqlite:///{tmp_path / 'r.sqlite3'}"
     st, models = Store.open(url), Grader()
@@ -367,15 +368,41 @@ def test_cleanup_keeps_14_days_and_everything_personal(env, tmp_path):
     st.commit()
     for d in (DAY.isoformat(), "2027-01-07", "ondemand"):
         (tts.AUDIO_DIR / d).mkdir(parents=True, exist_ok=True)
-    newest = next_day(env, 13)
+    newest = next_day(env, 14)  # still the 13th day back for a reader where the newest has not started
     cleanup.run(st, newest)
-    assert run.load(st, DAY, "story") and (tts.AUDIO_DIR / DAY.isoformat()).is_dir()  # day 14 is still open
+    assert run.load(st, DAY, "story") and (tts.AUDIO_DIR / DAY.isoformat()).is_dir()
     assert st.val("SELECT COUNT(*) FROM editions") == 0
     assert {r["topic"] for r in st.all("SELECT topic FROM content_history WHERE day = ?", (old,))} == {"RAG", "caching", "P"}
-    newest = next_day(env, 14)
+    newest = next_day(env, 15)
     cleanup.run(st, newest + timedelta(days=60))  # counted from the newest content, not from today
     assert run.load(st, DAY, "story") is None and run.load(st, newest, "story")
     assert not (tts.AUDIO_DIR / DAY.isoformat()).exists() and (tts.AUDIO_DIR / "ondemand").is_dir()
     assert st.val("SELECT COUNT(*) FROM content_answers") == 0 and st.val("SELECT COUNT(*) FROM revision") == 1
     assert st.val("SELECT score FROM streaks WHERE day = ?", (DAY.isoformat(),)) == 10
     assert len(reader.page(st, users.by_id(st, users.owner_id(st)))["days"]) == 2
+
+
+# ---------------------------------------------------------------- a day starts at midnight where the reader is
+def test_a_day_opens_at_the_readers_own_midnight(env, monkeypatch):
+    nxt = next_day(env, 1)  # the 26th, made before it starts in Japan
+    monkeypatch.setattr(reader, "clock", lambda: datetime(2026, 12, 25, 15, 0, tzinfo=timezone.utc))
+
+    def seen(tz):
+        env.cookies.clear()
+        if tz:
+            env.cookies.set("tz", tz)
+        return env.get("/api/home").json()
+
+    assert seen("Asia/Tokyo")["today"] == seen("Asia%2FTokyo")["today"] == nxt.isoformat()
+    for tz in ("Asia/Kolkata", "America/Los_Angeles", None, "Not/AZone", "../../etc/passwd"):
+        h = seen(tz)
+        assert h["today"] == h["local"] == DAY.isoformat() and [d["day"] for d in h["days"]] == [DAY.isoformat()]
+    # tomorrow is closed in every way
+    assert env.get(f"/api/home?day={nxt}").status_code == 404
+    cid = env.st.val("SELECT id FROM daily_content WHERE day = ? AND category = 'puzzles'", (nxt.isoformat(),))
+    assert env.post("/api/answer", json={"id": cid, "part": "quiz", "answer": {"picks": {"0": 0}}}).status_code == 404
+    # today's answer counts for today, not for the newest day
+    pid = env.st.val("SELECT id FROM daily_content WHERE day = ? AND category = 'puzzles'", (DAY.isoformat(),))
+    r = env.post("/api/answer", json={"id": pid, "part": "quiz", "answer": {"picks": {"0": 0}}}).json()
+    assert r["streak"]["current"] == 1 and [str(x["day"]) for x in env.st.all("SELECT day FROM streaks")] == [DAY.isoformat()]
+    assert seen("Asia/Tokyo")["streak"] == {"current": 1, "today": False, "best": 1}

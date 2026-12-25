@@ -1,9 +1,9 @@
 [Unit]
-Description=Daily Reader timer: 14:00/15:30/17:00 UTC; the job runs at 21:00 local, catch-up at 22:30 local only if missed
+Description=Daily Reader timer: 13:00 UTC makes the day that starts in Japan at 15:00 UTC; 14:00 tries again, 17:00 adds late changes
 
 [Timer]
+OnCalendar=*-*-* 13:00:00 UTC
 OnCalendar=*-*-* 14:00:00 UTC
-OnCalendar=*-*-* 15:30:00 UTC
 OnCalendar=*-*-* 17:00:00 UTC
 AccuracySec=30s
 Persistent=false

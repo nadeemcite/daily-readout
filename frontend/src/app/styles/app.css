@@ -104,3 +104,4 @@
 }
 @keyframes board-show { to { visibility: visible; } }
 @media print { .board { visibility: visible !important; height: auto !important; } .board.ready > .slot { position: static; width: auto !important; } }
+.new-day { max-width: 1192px; margin: 14px auto 0; padding: 10px 14px; width: calc(100% - 28px); background: var(--sun-soft); border: var(--bw) solid var(--ink); border-radius: 14px; font-weight: 700; }

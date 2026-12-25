@@ -80,7 +80,8 @@ API (all JSON, ≤16 KB; `readout/reader.py`):
 - `GET`/`PATCH /api/me` — profile, `help_lang`, `categories`. A newly chosen language gets today's help at once, in the background.
 
 Rules:
-- The reading day is the newest day with content, so it changes at 21:00. Any scored activity or one revised word counts it for the streak.
+- The reading day changes at midnight where the reader is: the newest day with content that has started there. The page sends the
+  browser's timezone in a `tz` cookie (not stored in the DB); without one India's date is used. Days that have not started give 404. Any scored activity or one revised word counts it for the streak.
 - `POST /api/ask` — Curiosity Inbox (`inbox.py`): `{text}` adds a question (at most 4 waiting), `{remove: id}` takes one back.
   The next edition has a private "You asked" card; it has its own evals (`--category you_asked`) and gives no score or streak.
 - Each scoring category gives 10 points; the better of two tries counts. A day keeps the categories it was scored on.
@@ -113,16 +114,14 @@ lists. Everything respects `prefers-reduced-motion`.
 P5 (automation):
 
 ```bash
-.venv/bin/python -m readout daily --dry-run [--date D | --now 2026-12-21T15:30]  # gate and plan, writes nothing
+.venv/bin/python -m readout daily --dry-run [--date D | --now 2026-12-26T13:00]  # which day, and the plan, writes nothing
 .venv/bin/python -m readout automation status|arm|disarm   # the timer does nothing until armed
 .venv/bin/python -m readout alerts [--all] [--json] [--ack ID ... | --ack-all]
 ```
 
-- Timer: `deploy/systemd/readout-daily.{service,timer}` (copied to `~/.config/systemd/user/`). It fires at 14:00,
-  15:30 and 17:00 UTC. `readout daily` maps each firing with `schedule.slot()` to the zone of that date
-  (`timezone_schedule`): since 21 Dec 2026 (IST) the main run is 15:30 UTC (21:00 local) and the catch-up 17:00 UTC.
-  The catch-up runs only if that date is not in `completed_runs` in `data/status.json`. `Persistent=false`, so a
-  missed slot is not replayed at boot.
+- Timer: `deploy/systemd/readout-daily.{service,timer}` (copied to `~/.config/systemd/user/`), at 13:00, 14:00 and 17:00 UTC.
+  A day's content is ready before that day starts in Japan (15:00 UTC the day before): 13:00 makes it, 14:00 tries again, and
+  17:00 adds what readers changed since (`schedule.day_for`). `Persistent=false`: a missed slot is not replayed at boot.
 - Flow: each category in turn (content, help, audio), then one waiting question per reader, then the 14-day cleanup.
   Re-running a date never duplicates anything. Nothing is committed or pushed to git.
 - Privacy: this repo is public, so editions, answers and the word bank are never committed.

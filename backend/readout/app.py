@@ -160,6 +160,15 @@ def _as_user(email: str | None, fn: Callable[[Any, dict[str, Any]], Any]) -> Any
         st.close()
 
 
+def _local(request: Request) -> date:
+    """The date where the reader is. The page puts the browser's timezone in a cookie; it is not stored here."""
+    from urllib.parse import unquote
+
+    from . import reader
+
+    return reader.local_day(unquote(request.cookies.get("tz") or ""))  # the page server sends "/" as %2F
+
+
 def _spend(st: Any) -> None:
     from . import users
 
@@ -197,7 +206,7 @@ async def api_home(request: Request) -> JSONResponse:
 
     q = request.query_params.get("day")
     day = _date(q) if q else None
-    return JSONResponse(await run_in_threadpool(_as_user, signed_in(request), lambda st, u: reader.page(st, u, day)),
+    return JSONResponse(await run_in_threadpool(_as_user, signed_in(request), lambda st, u: reader.page(st, u, day, _local(request))),
                         headers=NO_STORE)
 
 
@@ -214,7 +223,7 @@ def _answer(request: Request, content_id: int, part: str, raw: Any, kind: str, l
             users.take(st, u, kind)
             paid.append(1)
 
-        res = reader.answer(st, u, content_id, part, raw, charge)
+        res = reader.answer(st, u, content_id, part, raw, charge, _local(request))
         if paid:
             _spend(st)
         return res
@@ -270,7 +279,7 @@ async def api_revise(request: Request) -> JSONResponse:
         raise ApiError("too many answers, slow down", 429)
     word_id, text = _int(data.get("id")), str(data.get("text") or "")[:80]
     return JSONResponse({"ok": True, **await run_in_threadpool(
-        _as_user, signed_in(request), lambda st, u: reader.revise(st, u, word_id, text))})
+        _as_user, signed_in(request), lambda st, u: reader.revise(st, u, word_id, text, _local(request)))})
 
 
 @app.post("/api/ask")
@@ -481,14 +490,14 @@ def auth_logout():
     return resp
 
 
-def _me(st: Any, u: dict[str, Any], patch: dict[str, Any] | None = None) -> dict[str, Any]:
+def _me(st: Any, u: dict[str, Any], patch: dict[str, Any] | None = None, local: date | None = None) -> dict[str, Any]:
     from . import reader, users
     from .categories import CATEGORIES, LANGS
 
     if patch is not None:
         u = users.update_profile(st, u["id"], patch)
         if "categories" in patch:
-            reader.rescore_today(st, u["id"])
+            reader.rescore_today(st, u["id"], local)
     on = reader.categories_of(st, u["id"])
     return {"ok": True, "user": u, "usage": users.usage_today(st, u["id"]), "caps": {} if u["is_owner"] else users.caps(),
             "langs": ["none", *LANGS],
@@ -498,8 +507,8 @@ def _me(st: Any, u: dict[str, Any], patch: dict[str, Any] | None = None) -> dict
 HELP_LOCK = threading.Lock()  # one at a time: two readers choosing Thai together need it once
 
 
-def _help_now(email: str | None) -> None:
-    """Today's help in a language the reader just chose, so they don't wait for tonight's run."""
+def _help_now(email: str | None, local: date) -> None:
+    """Today's help (and tomorrow's, if it is already made) in a language the reader just chose, so they don't wait for the next run."""
     from . import reader
     from .categories import run
 
@@ -507,9 +516,9 @@ def _help_now(email: str | None) -> None:
         try:
             st = open_store()
             try:
-                u, day = resolve_user(st, email), reader.reading_day(st)
-                if day and u["help_lang"] not in (None, "none"):
-                    run.help_now(st, day, u["help_lang"], reader.categories_of(st, u["id"]))
+                u, day, newest = resolve_user(st, email), reader.reading_day(st, local), reader.reading_day(st)
+                for d in sorted({day, newest} - {None}) if u["help_lang"] not in (None, "none") else ():
+                    run.help_now(st, d, u["help_lang"], reader.categories_of(st, u["id"]))
             finally:
                 st.close()
         except Exception:  # noqa: BLE001 - the page works without help; the nightly job makes tomorrow's
@@ -529,8 +538,8 @@ async def api_me(request: Request) -> JSONResponse:
 async def api_me_update(request: Request) -> JSONResponse:
     data = await _json_body(request)
     me = signed_in(request)
-    res = await run_in_threadpool(_as_user, me, lambda st, u: _me(st, u, data))
-    later = BackgroundTask(_help_now, me) if {"help_lang", "categories"} & set(data) else None
+    res = await run_in_threadpool(_as_user, me, lambda st, u: _me(st, u, data, _local(request)))
+    later = BackgroundTask(_help_now, me, _local(request)) if {"help_lang", "categories"} & set(data) else None
     return JSONResponse(res, headers=NO_STORE, background=later)
 
 

@@ -88,7 +88,7 @@ export interface Asked extends Inbox {
 }
 
 export interface HomePayload {
-  ok: true; user: User; today: string | null; day: string | null; streak: Streak; cards: (Card | NoCard)[]; days: DayItem[];
+  ok: true; user: User; today: string | null; local: string; day: string | null; streak: Streak; cards: (Card | NoCard)[]; days: DayItem[];
   score: Score | null; revision: { cards: RevisionWord[]; waiting: number; total: number };
   asked: Asked;
 }

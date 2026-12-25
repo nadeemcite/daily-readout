@@ -47,7 +47,7 @@ export function AskBox() {
     <section className="card c-wish" id="ask">
       <span className="label">💡 Ask anything</span>
       <h2>What do you want to know?</h2>
-      <p>Ask one thing, and the answer comes with the next edition. Only you can see it. One answer a day.</p>
+      <p>Ask one thing, and the answer comes tomorrow or the day after. Only you can see it. One answer a day.</p>
       {box.left ? (
         <form onSubmit={(e) => { e.preventDefault(); void post({ text }, "📬 Got it! The answer comes with an edition soon."); }}>
           <label className="sr" htmlFor="ask-text">Your question</label>

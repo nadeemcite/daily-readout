@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart TD
-  timer[21:00 local timer] --> next[next category someone has on]
+  timer["13:00 UTC, before the day starts in Japan"] --> next[next category someone has on]
   next --> writer[model writes in English] --> checks{checks in code<br/>+ AI editor}
   checks -->|weak| writer
   checks -->|every model failed| spare[ready-made spare]
@@ -13,7 +13,7 @@ flowchart TD
   help --> db[(Postgres)]
   audio --> next
   next -->|all done| clean[delete content older than 14 days]
-  db --> api[FastAPI] --> web[Next.js pages]
+  db --> api["FastAPI: shows a day when it starts<br/>in the reader's timezone"] --> web[Next.js pages]
   audio --> api
   web -->|answers| api --> grade[score · streak · word list] --> db
   db --> backup[daily pg_dump, 14 kept]

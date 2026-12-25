@@ -1,8 +1,5 @@
-"""`readout daily`: the 21:00 job.
+"""`readout daily`: makes the next day's content before that day starts in Japan (schedule.py). Nothing happens unless armed.
 
-  gate      the timer fires at 14:00, 15:30 and 17:00 UTC; the slot that is 21:00 local for that date runs
-            (schedule.slot). The one at 22:30 local is a same-night catch-up: it runs only if that date's
-            run did not complete (downtime), else it skips at once. Nothing happens unless armed.
   content   one category at a time: English content, help per language in use, Phonon audio (categories/run.py)
   questions one waiting question per reader (inbox.py)
   cleanup   delete what is older than 14 days (cleanup.py)
@@ -40,28 +37,11 @@ class Report:
                 "steps": self.steps, "notes": self.notes}
 
 
-def completed(day: date) -> bool:
-    """Did a daily run for this edition date finish without failures? (data/status.json completed_runs)"""
-    return day.isoformat() in (alerts.read_status().get("completed_runs") or {})
-
-
 def run(*, now: datetime | None = None, day: date | None = None, dry_run: bool = False, audio: bool = True,
         store: Store | None = None, llm_transport: Any = None) -> Report:
     now = now or datetime.now(timezone.utc)
-    mode = "manual"
-    if day is None:
-        sl = schedule.slot(now)
-        if sl is None:
-            r = Report(None, action="skip")
-            r.notes.append(f"not run_at or catch-up local time at {now:%Y-%m-%d %H:%M} UTC")
-            return r
-        day, mode = sl
-        if mode == "catchup" and completed(day):
-            r = Report(day, action="skip")
-            r.notes.append(f"catch-up: the {day} run already completed")
-            return r
-    assert day is not None
-    rep = Report(day, action="catch-up" if mode == "catchup" else "run")
+    day = day or schedule.day_for(now)
+    rep = Report(day)
     is_armed = alerts.armed()
     if dry_run:
         return _plan(rep, day, now, is_armed, store)
@@ -91,10 +71,7 @@ def run(*, now: datetime | None = None, day: date | None = None, dry_run: bool =
     finally:
         fcntl.flock(lockf, fcntl.LOCK_UN)
         lockf.close()
-        patch: dict[str, Any] = {}
-        if rep.ok and rep.action in ("run", "catch-up"):
-            patch["completed_runs"] = {day.isoformat(): datetime.now(timezone.utc).isoformat(timespec="seconds")}
-        alerts.update_status({**patch, "armed": True, "last_run": {"at": now.isoformat(timespec="seconds"),
+        alerts.update_status({"armed": True, "last_run": {"at": now.isoformat(timespec="seconds"),
                                                           "finished": datetime.now(timezone.utc).isoformat(
                                                               timespec="seconds"), **rep.as_dict()},
                               "next_runs_utc": [t.isoformat() for t in schedule.next_runs(now)]})
