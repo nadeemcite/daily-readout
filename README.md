@@ -129,8 +129,8 @@ P5 (automation):
 - Alerts: `data/alerts.jsonl` holds one JSON line per alert; `data/status.json` holds the last run's step results,
   armed, the next run times and the unacknowledged count. Messages are scrubbed of tokens.
 
-Categories (`backend/readout/categories/`): vocabulary, story, puzzles, comic (on by default), and tech word, interview
-question, research paper (added from the profile). Each is made, checked and scored on its own.
+Categories (`backend/readout/categories/`): vocabulary, story, puzzles, comic (on by default), and idiom, conversation, mistake,
+tech word, interview, research paper, curious fact (added from the profile). Each is made, checked and scored on its own.
 
 ```bash
 .venv/bin/python -m readout categories status                 # who needs what, spares, which models are approved

@@ -47,6 +47,214 @@
    "on": "2026-12-25"
   }
  },
+ "conversation": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "85e4701fd0d405e2",
+   "fun": 4,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "85e4701fd0d405e2",
+   "fun": 4.2,
+   "level": 5,
+   "on": "2026-12-25"
+  }
+ },
+ "conversation/hindi": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.4,
+   "cases": 5,
+   "fingerprint": "9f365499bbaee4b0",
+   "fun": 4.4,
+   "level": 4.4,
+   "on": "2026-12-25"
+  }
+ },
+ "conversation/hinglish": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "2349c30fc89ddb5f",
+   "fun": 4.6,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "2349c30fc89ddb5f",
+   "fun": 4.6,
+   "level": 5,
+   "on": "2026-12-25"
+  }
+ },
+ "conversation/thai": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "66907d6f6ff683f5",
+   "fun": 4.8,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.2,
+   "cases": 5,
+   "fingerprint": "66907d6f6ff683f5",
+   "fun": 4.8,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3.1-pro": {
+   "accuracy": 4.2,
+   "cases": 5,
+   "fingerprint": "66907d6f6ff683f5",
+   "fun": 5,
+   "level": 5,
+   "on": "2026-12-25"
+  }
+ },
+ "curious_fact": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.4,
+   "cases": 5,
+   "fingerprint": "762c005e2af4882a",
+   "fun": 3.8,
+   "level": 4.2,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.2,
+   "cases": 5,
+   "fingerprint": "762c005e2af4882a",
+   "fun": 4,
+   "level": 4.6,
+   "on": "2026-12-25"
+  }
+ },
+ "curious_fact/hindi": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "23baf65d62a6c47c",
+   "fun": 4.2,
+   "level": 4.6,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "23baf65d62a6c47c",
+   "fun": 4.8,
+   "level": 4.8,
+   "on": "2026-12-25"
+  }
+ },
+ "curious_fact/hinglish": {
+  "kimi-k3": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "c52bd14d5d9fc6a4",
+   "fun": 4.8,
+   "level": 4.8,
+   "on": "2026-12-25"
+  }
+ },
+ "curious_fact/thai": {
+  "kimi-k3": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "5a84846e02c26827",
+   "fun": 4.4,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3.1-pro": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "5a84846e02c26827",
+   "fun": 4.2,
+   "level": 4.8,
+   "on": "2026-12-25"
+  }
+ },
+ "idiom": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "ad23ebd904183a0e",
+   "fun": 4.2,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "ad23ebd904183a0e",
+   "fun": 4,
+   "level": 4.8,
+   "on": "2026-12-25"
+  }
+ },
+ "idiom/hindi": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "5bb6a95b46b07823",
+   "fun": 4.2,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "5bb6a95b46b07823",
+   "fun": 4.4,
+   "level": 5,
+   "on": "2026-12-25"
+  }
+ },
+ "idiom/hinglish": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "c971e8c7d1f3370d",
+   "fun": 4.4,
+   "level": 5,
+   "on": "2026-12-25"
+  }
+ },
+ "idiom/thai": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "6c9bd42fec69465e",
+   "fun": 4.4,
+   "level": 4.8,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "6c9bd42fec69465e",
+   "fun": 4.6,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3.1-pro": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "6c9bd42fec69465e",
+   "fun": 4.6,
+   "level": 5,
+   "on": "2026-12-25"
+  }
+ },
  "interview": {
   "deepseek-v4.1-flash": {
    "accuracy": 4.6,
@@ -116,6 +324,78 @@
    "fingerprint": "c56651c811c3ac28",
    "fun": 4.2,
    "level": 5,
+   "on": "2026-12-25"
+  }
+ },
+ "mistake": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "bf136d7e8171329e",
+   "fun": 4,
+   "level": 4.8,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "bf136d7e8171329e",
+   "fun": 3.8,
+   "level": 4.8,
+   "on": "2026-12-25"
+  }
+ },
+ "mistake/hindi": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "5d756cee5f8d88db",
+   "fun": 4.4,
+   "level": 4.6,
+   "on": "2026-12-25"
+  }
+ },
+ "mistake/hinglish": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "941375ce446a5cf2",
+   "fun": 4.6,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "941375ce446a5cf2",
+   "fun": 4.6,
+   "level": 5,
+   "on": "2026-12-25"
+  }
+ },
+ "mistake/thai": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "065af89c9ad22048",
+   "fun": 4.6,
+   "level": 4.8,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "065af89c9ad22048",
+   "fun": 4,
+   "level": 4.2,
+   "on": "2026-12-25"
+  },
+  "kimi-k3.1-pro": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "065af89c9ad22048",
+   "fun": 4.4,
+   "level": 4.6,
    "on": "2026-12-25"
   }
  },

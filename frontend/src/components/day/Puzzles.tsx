@@ -1,7 +1,7 @@
 "use client";
 // Puzzle Page (word search, quick quiz, spot the wrong word).
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { PuzzlesCard, Question, TechCard } from "@/lib/types";
+import type { Card, PuzzlesCard, Question } from "@/lib/types";
 import { Help, bare } from "./common";
 import { useDay } from "./context";
 
@@ -120,7 +120,7 @@ function WordSearch({ card }: { card: PuzzlesCard }) {
 }
 
 /** The first answer to each question counts. */
-export function Quiz({ card, qs }: { card: PuzzlesCard | TechCard; qs: Question[] }) {
+export function Quiz({ card, qs }: { card: Card; qs: Question[] }) {
   const { send } = useDay();
   const chosen: Record<string, number | string> = card.answers.quiz?.answer.picks || {};
   const [blanks, setBlanks] = useState<Record<number, string>>({});
@@ -134,7 +134,7 @@ export function Quiz({ card, qs }: { card: PuzzlesCard | TechCard; qs: Question[
     <ol className="quiz">
       {qs.map((q, qi) => {
         const done = qi in chosen, ok = done && right(qi), pick = chosen[qi];
-        const why = done ? `${ok ? "✅ Correct! " : `❌ Answer: ${q.type === "blank" ? q.answer : q.options[q.answer]}. `}${q.why}` : null;
+        const why = done ? `${ok ? "✅ Correct! " : `❌ Answer: ${(q.type === "blank" ? q.answer : q.options[q.answer]).replace(/([^.?!])$/, "$1.")} `}${q.why}` : null;
         return (
           <li className="q" data-q={qi} key={qi}>
             {q.type === "mcq" ? (

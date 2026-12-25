@@ -53,6 +53,10 @@ categories:
   tech_word: {temperature: 0.4, max_tokens: 3000}
   interview: {temperature: 0.4}
   research_paper: {temperature: 0.3}
+  idiom: {temperature: 0.4}
+  conversation: {temperature: 0.5}
+  mistake: {temperature: 0.3}
+  curious_fact: {temperature: 0.3}
   you_asked: {temperature: 0.4, per_night: 50}   # Curiosity Inbox: at most this many answers a night
   help:                      # one model list per language
     max_tokens: 1500

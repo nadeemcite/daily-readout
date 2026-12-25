@@ -57,7 +57,18 @@ export type InterviewCard = CardOf<"interview", {
 export type PaperCard = CardOf<"research_paper", {
   no: number; paper: string; year: number; link: string; problem: string; idea: string; impact: string; fun_fact: string;
 }, { gist: string }>;
-export type Card = VocabularyCard | StoryCard | PuzzlesCard | TechCard | InterviewCard | PaperCard | ComicCard;
+export type IdiomCard = CardOf<"idiom", {
+  idiom: string; meaning: string; sounds_like: string; when: string; examples: string[]; quiz: MCQ[];
+}, { meaning: string; examples: string[] }>;
+export type ConversationCard = CardOf<"conversation", {
+  title: string; a: string; b: string; lines: { who: "a" | "b"; text: string }[]; phrases: { phrase: string; meaning: string }[]; quiz: MCQ[];
+}, { gist: string; phrases: WordHelp[] }>;
+export type MistakeCard = CardOf<"mistake", {
+  wrong: string; right: string; rule: string; trick: string; examples: string[]; quiz: MCQ[];
+}, { rule: string; trick: string }>;
+export type FactCard = CardOf<"curious_fact", { title: string; text: string; try_this: string }, { gist: string }>;
+export type Card = VocabularyCard | StoryCard | PuzzlesCard | TechCard | InterviewCard | PaperCard | ComicCard
+  | IdiomCard | ConversationCard | MistakeCard | FactCard;
 export interface NoCard { key: string; name: string; scored: boolean; id: null } // not made for that day
 
 export type Lang = "none" | "hinglish" | "hindi" | "thai";

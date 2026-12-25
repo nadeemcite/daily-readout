@@ -4,6 +4,7 @@ import { AskBox, YouAsked } from "./Asked";
 import { Comic } from "./Comic";
 import { DayProvider, useDay } from "./context";
 import { Interview } from "./Interview";
+import { Conversation, Fact, Idiom, Mistake } from "./Lessons";
 import { Paper } from "./Paper";
 import { Puzzles } from "./Puzzles";
 import { ReadAloud } from "./ReadAloud";
@@ -21,6 +22,10 @@ function OneCard({ card, wide }: { card: Card | NoCard; wide: boolean }) {
     case "vocabulary": return <Vocabulary card={c} span={wide ? 12 : 7} />;
     case "story": return <ReadAloud card={c} span={wide ? 12 : 5} />;
     case "puzzles": return <Puzzles card={c} />;
+    case "idiom": return <Idiom card={c} />;
+    case "conversation": return <Conversation card={c} />;
+    case "mistake": return <Mistake card={c} />;
+    case "curious_fact": return <Fact card={c} />;
     case "tech_word": return <Tech card={c} />;
     case "interview": return <Interview card={c} />;
     case "research_paper": return <Paper card={c} />;

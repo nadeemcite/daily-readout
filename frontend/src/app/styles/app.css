@@ -59,3 +59,30 @@
 .ask-list li { display: flex; gap: 12px; align-items: center; justify-content: space-between; border-top: 2px dashed var(--ink-soft); padding-top: 8px; }
 .ask-list span { min-width: 0; overflow-wrap: anywhere; }
 .c-tech .speak-row, .c-interview .speak-row, .c-flash .speak-row { margin-bottom: 14px; }
+
+/* Idiom, everyday conversation, common mistake, curious fact */
+.c-idiom { background: var(--sun-soft); }
+.c-idiom .label { background: var(--grape); }
+.c-talk { background: var(--mint-soft); }
+.c-talk .label { background: var(--coral); }
+.c-mistake { background: var(--coral-soft); }
+.c-mistake .label { background: var(--ink); }
+.c-fact { background: var(--lav-soft); }
+.c-fact .label { background: var(--orange); color: var(--ink); }
+.c-idiom .speak-row, .c-talk .speak-row, .c-fact .speak-row { margin-bottom: 14px; }
+.c-idiom .quiz-box, .c-talk .quiz-box, .c-mistake .quiz-box { margin-top: 16px; }
+.say-list { list-style: none; margin: 14px 0; padding: 0; display: grid; gap: 8px; }
+.say-list li { display: flex; gap: 10px; align-items: center; }
+.say-list span { min-width: 0; }
+.talk { list-style: none; max-width: 760px; margin: 0 0 18px; padding: 0; display: grid; gap: 10px; }
+.talk li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; max-width: 520px; width: 92%; background: var(--white); border: var(--bw) solid var(--ink); border-radius: 16px; padding: 8px 12px; }
+.talk li b { grid-column: 1 / -1; font-size: .85rem; color: var(--ink-soft); }
+.talk .talk-b { justify-self: end; background: var(--sun-soft); }
+.phrases { margin: 0; display: grid; gap: 8px; }
+.phrases dt { font-weight: 800; }
+.phrases dd { margin: 0; }
+.fix { background: var(--white); border: var(--bw) solid var(--ink); border-radius: 16px; padding: 12px 14px; margin-bottom: 14px; font-size: 1.15rem; }
+.fix p { display: flex; gap: 10px; align-items: center; margin: 0; }
+.fix p + p { margin-top: 8px; }
+.fix-wrong { color: var(--ink-soft); }
+.fix [aria-hidden] { font-weight: 800; }

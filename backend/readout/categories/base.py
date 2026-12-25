@@ -166,9 +166,13 @@ def _strings(v: Any, skip: tuple[str, ...] = ("word",)) -> list[str]:
     return []
 
 
+QUOTED = re.compile(r"""["“'‘][^"“”'‘’]*[A-Za-z][^"“”'‘’]*["”'’]""")
+
+
 def check_language(help: BaseModel, lang: str) -> None:
-    """Every help text is really in that language's script."""
+    """Every help text is really in that language's script. The English it quotes doesn't count."""
     for s in _strings(help.model_dump()):
+        s = (QUOTED.sub("", s).strip(" .,:;।") or s) if lang in SCRIPTS else s
         letters = [c for c in s if c.isalpha() or re.match(r"[\u0900-\u097F\u0E00-\u0E7F]", c)]
         if not letters:
             raise ValueError("a help text is empty")

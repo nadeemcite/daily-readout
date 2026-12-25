@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-import random
 from datetime import date
 from functools import lru_cache
 from typing import Any
@@ -15,7 +13,7 @@ from .. import ROOT, scenes
 from ..schema import MCQ, Strict, TechStep
 from ..speech import spoken
 from .base import Category, Ctx, Marked, MarkOpts
-from .marking import mark_picks
+from .marking import Question, mark_picks, shuffled, wrong_answers
 
 TOPICS_FILE = ROOT / "topics.yaml"
 
@@ -39,13 +37,6 @@ def animation_for(term: str) -> str:
     topic = _topic_of(term)
     own = next(x for x in topic["terms"] if x["term"] == term).get("animation")
     return own or topic.get("scene") or "steps"
-
-
-class Question(Strict):
-    q: str = Field(max_length=200)
-    right: str = Field(max_length=120)
-    wrong: list[str] = Field(min_length=2, max_length=3, description="clearly wrong options, about as long as the right one")
-    why: str = Field(max_length=220, description="why the right one is right, without naming option letters or numbers")
 
 
 class Draft(Strict):
@@ -120,14 +111,7 @@ class TechWord(Category[Content]):
             raise ValueError(f"these labels are longer than 16 characters, shorten them: {long}")
         if scenes.needs_labels(anim) and len(labels) < 3:
             raise ValueError("labels must have 3-8 items")
-        quiz = []
-        for i, q in enumerate(draft.questions):
-            options = [q.right.strip(), *(w.strip() for w in q.wrong)]
-            if len({o.lower() for o in options}) != len(options):
-                raise ValueError(f"the options of question {i + 1} must all be different")
-            seed = int(hashlib.sha1(f"{ctx.subject}{ctx.day}{i}".encode()).hexdigest(), 16)
-            random.Random(seed).shuffle(options)
-            quiz.append(MCQ(q=q.q, options=options, answer=options.index(q.right.strip()), why=q.why))
+        quiz = shuffled(draft.questions, f"{ctx.subject}{ctx.day}")
         d = draft.model_dump(exclude={"questions", "labels"})
         return Content(**d, term=ctx.subject, topic=_topic_of(ctx.subject)["name"], animation=anim, labels=labels, quiz=quiz)
 
@@ -149,8 +133,7 @@ class TechWord(Category[Content]):
 
     def spoil(self, content: Content) -> Content:
         d = content.model_dump()
-        for q in d["quiz"]:
-            q["answer"] = (q["answer"] + 1) % len(q["options"])
+        d["quiz"] = wrong_answers(content.quiz)
         d["one_liner"] = f"{content.term} is a kind of computer screen that makes text easier to read."
         return Content.model_validate(d)
 

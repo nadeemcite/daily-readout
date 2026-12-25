@@ -1,4 +1,4 @@
-"""Stage 4: tech word, interview question, research paper and the Curiosity Inbox. No real model is called."""
+"""Stages 4 and 5: the categories a reader can add, and the Curiosity Inbox. No real model is called."""
 
 import json
 from datetime import timedelta
@@ -12,6 +12,8 @@ from readout.categories import CATEGORIES, DEFAULTS, WRITTEN, evals, run
 from readout.categories.tech_word import animation_for
 
 ALL = list(CATEGORIES)
+SUBJECTS = (("tech_word", "term"), ("interview", "angle"), ("research_paper", "paper"), ("idiom", "idiom"),
+            ("conversation", "situation"), ("mistake", "pair"), ("curious_fact", "fact"))
 
 
 @pytest.fixture
@@ -30,11 +32,12 @@ def test_new_categories_are_off_until_chosen(env):  # noqa: F811
     assert set(DEFAULTS) == {"vocabulary", "story", "puzzles", "comic"}
     assert env.st.val("SELECT COUNT(*) FROM daily_content") == 4
     me = env.get("/api/me").json()["categories"]
-    assert [c["key"] for c in me if not c["on"]] == ["tech_word", "interview", "research_paper"]
+    assert [c["key"] for c in me if not c["on"]] == [k for k in ALL if k not in DEFAULTS]
+    assert len(ALL) == 11
     env.patch("/api/me", json={"categories": ALL})
     assert card(env, "tech_word")["id"] is None and home(env)["score"]["max"] == 30  # not made yet: not counted
     out = run.generate(env.st, DAY, audio=False, spares=False)
-    assert all(r["ok"] for r in out.values()) and home(env)["score"]["max"] == 50
+    assert all(r["ok"] for r in out.values()) and home(env)["score"]["max"] == 80
 
 
 def test_tech_word(full):
@@ -80,9 +83,9 @@ def test_research_paper_has_no_score(full):
 def test_subjects_do_not_repeat_and_spares_take_others(full):
     st = full.st
     seen = {k: {run.load(st, DAY, k)[1].model_dump()[f]} for k, f in
-            (("tech_word", "term"), ("interview", "angle"), ("research_paper", "paper"))}
+            SUBJECTS}
     run.generate(st, DAY + timedelta(days=1), audio=False, spares=True)
-    for k, f in (("tech_word", "term"), ("interview", "angle"), ("research_paper", "paper")):
+    for k, f in SUBJECTS:
         new = run.load(st, DAY + timedelta(days=1), k)[1].model_dump()[f]
         spare = st.val("SELECT topic FROM content_spares WHERE category = ?", (k,))
         assert new not in seen[k] and spare not in seen[k] | {new}
@@ -107,7 +110,7 @@ def test_old_edition_topics_are_remembered_at_once(env):  # noqa: F811
     assert run.pick(env.st, DAY, "research_paper").subject == CATEGORIES["research_paper"].subjects()[1]
 
 
-@pytest.mark.parametrize("key", ["tech_word", "interview", "research_paper", "you_asked"])
+@pytest.mark.parametrize("key", [*(k for k, _ in SUBJECTS), "you_asked"])
 def test_new_writers_have_what_evals_need(key):
     cat = WRITTEN[key]
     assert len(cat.cases) == 5 and len({c.subject for c in cat.cases}) == 5
@@ -178,3 +181,43 @@ def test_nightly_job_answers_and_cleanup_forgets(env, monkeypatch):  # noqa: F81
     cleanup.run(env.st, DAY + timedelta(days=20))
     assert [q["text"] for q in env.st.all("SELECT text FROM questions")] == ["Why is the sky blue?"]
     assert users.owner_id(env.st) and llm.LOG_FILE
+
+
+# ---------------------------------------------------------------- stage 5: idiom, conversation, mistake, curious fact
+@pytest.mark.parametrize(("key", "n"), [("idiom", 2), ("conversation", 2), ("mistake", 3)])
+def test_quiz_lessons_are_marked_by_code(full, key, n):
+    c = card(full, key)
+    quiz, calls = c["content"]["quiz"], len(full.models.calls)
+    assert len(quiz) == n and all(q["options"][q["answer"]] == "to go faster" for q in quiz) and c["help"]
+    j = answer(full, key, "quiz", {"picks": {"0": quiz[0]["answer"]}}).json()
+    assert j["score"] == round(10 / n, 1) and j["streak"]["today"]
+    j = answer(full, key, "quiz", {"picks": {str(i): q["answer"] for i, q in enumerate(quiz)}}).json()
+    assert j["score"] == 10 and len(full.models.calls) == calls  # no model needed
+
+
+def test_curious_fact_is_only_for_reading(full):
+    c = card(full, "curious_fact")
+    assert not c["scored"] and c["help"]["gist"] and "curious_fact" not in home(full)["score"]["categories"]
+    assert answer(full, "curious_fact", "quiz", {"picks": {}}).status_code == 404
+
+
+def test_conversation_checks():
+    cat = CATEGORIES["conversation"]
+    content, _ = run.write(cat, cat.cases[0], ["m"], transport=Models())
+    assert [p.phrase for p in content.phrases] == ["no problem", "I’d love to", "see you then"]  # curly or straight quotes
+    d = cat.draft.model_validate(cat.prepare(Models()._reply(cat.prompt(cat.cases[0]), "")[1]))
+    with pytest.raises(ValueError, match="take turns"):
+        cat.build(d.model_copy(update={"lines": d.lines[1:] + d.lines[:2]}), cat.cases[0])
+    with pytest.raises(ValueError, match="not in the dialogue"):
+        cat.build(d.model_copy(update={"phrases": [d.phrases[0].model_copy(update={"phrase": "love t"})]}), cat.cases[0])
+
+
+def test_mistake_pairs_are_well_formed():
+    for s in CATEGORIES["mistake"].subjects():
+        wrong, right = s.split(" -> ")
+        assert wrong != right and wrong[-1] in ".?" and right[-1] in ".?"
+
+
+def test_clip_names_are_unique_across_cards(full):
+    keys = [k for c in home(full)["cards"] for k in c["media"]["say"]]
+    assert len(keys) == len(set(keys))

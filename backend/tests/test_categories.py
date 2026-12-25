@@ -44,6 +44,15 @@ class Models:
         if "learning English by explaining" in system:
             lang = next(k for k, v in LANGS.items() if v in user)
             t = HELP_TEXT[lang]
+            if user.startswith("Idiom:"):
+                return "help", {"meaning": t, "examples": [t, t]}
+            if user.startswith("Conversation:"):
+                words = re.search(r"your language in the same moment \(at most 12 words\): (.*?)\.\n", user).group(1).split("; ")
+                return "help", {"gist": t, "phrases": [{"word": w, "meaning": t} for w in words]}
+            if user.startswith("Wrong:"):
+                return "help", {"rule": t, "trick": t}
+            if user.startswith("Fact:"):
+                return "help", {"gist": t}
             if user.startswith("Tech term:"):
                 return "help", {"meaning": t, "analogy": t}
             if user.startswith("Interview question:"):
@@ -77,8 +86,20 @@ class Models:
             w = re.search(r'day: "(\w+)"', user).group(1)
             panel = {"scene": "park", "lines": [{"who": "pixel", "text": f"So {w}!"}]}
             return "comic", {"plan": "p", "title": f"Joke {len(self.calls)}", "panels": [panel] * 3}
+        q = {"q": "Why?", "right": "to go faster", "wrong": ["to go slower", "to sing"], "why": "It saves work."}
+        if user.startswith("Teach the English idiom"):
+            return "idiom", {"meaning": "m", "sounds_like": "s", "when": "w", "examples": ["One.", "Two."], "questions": [q, q]}
+        if user.startswith("Write a short everyday conversation"):
+            return "conversation", {"title": "T", "a": "Guest", "b": "Host", "phrases": [{"phrase": p, "meaning": "m"} for p in
+                                    ("no problem", "I’d love to", "see you then", "one too many")],
+                                    "lines": [{"who": "ab"[i % 2], "text": x} for i, x in enumerate(
+                                        ("Come at six?", "I'd love to!", "Bring a friend.", "Sure, no problem.", "Great.", "See you then!"))],
+                                    "questions": [q, q]}
+        if user.startswith("Teach a common mistake"):
+            return "mistake", {"rule": "r", "trick": "t", "examples": ["One.", "Two."], "questions": [q, q, q]}
+        if user.startswith("Explain this curious fact"):
+            return "curious_fact", {"title": "T", "text": " ".join(["easy"] * 60), "try_this": "Look up?"}
         if user.startswith("Explain the tech term"):
-            q = {"q": "Why?", "right": "to go faster", "wrong": ["to go slower", "to sing"], "why": "It saves work."}
             return "tech_word", {"expansion": "a thing", "one_liner": "It is a thing.", "analogy": "Like a shelf.",
                                  "in_a_sentence": "We use it.", "labels": ["one", "two", "three", "four"],
                                  "steps": [{"label": "Start", "caption": "It starts."}] * 6, "questions": [q, q]}
@@ -228,6 +249,10 @@ def test_missing_editor_does_not_cost_the_day(st):
 def test_help_must_be_in_the_right_language():
     def h(t):
         return VocabHelp(meaning=t, hint=t, examples=[t, t])
+
+    check_language(h("'look forward to' के बाद 'meeting' आता है, 'meet' नहीं"), "hindi")  # quoted English is fine
+    with pytest.raises(ValueError):
+        check_language(h("'I agree with you.'"), "hindi")  # but not on its own
 
     for lang, text in HELP_TEXT.items():
         check_language(h(text), lang)

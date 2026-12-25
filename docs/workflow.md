@@ -43,7 +43,7 @@ erDiagram
 Content is made once in English per day and category. Help is made only for languages in use.
 No rows in `user_categories` = the default set. `help_lang` NULL = not asked yet.
 `streaks.summary.categories` keeps what the day was scored on, so a later change of categories never alters a past score.
-Tech word, interview and research paper take the least used subject (`content_history.topic`), not the word of the day.
+The categories added from the profile take the least used subject from their own list (`content_history.topic`), not the word of the day.
 `questions` (user_id, text, status waiting/answered/declined, answer_day, content, help): the Curiosity Inbox, one answer per user and night.
 The old edition tables (`editions`, `items`, `responses`, `wishes`) are only read by the cleanup, which keeps their topics.
 
