@@ -16,7 +16,6 @@ from typing import Any
 
 from .store import Store
 
-USERNAME = re.compile(r"^[a-z0-9_]{3,20}$")
 NAME_MAX = 40
 RESERVED = {"admin", "owner", "root", "api", "auth", "login", "logout", "me", "profile", "settings", "readout",
             "media", "system", "support", "help", "null", "undefined"}
@@ -71,7 +70,7 @@ def _suggest_username(st: Store, email: str, name: str | None) -> str:
 
 
 def upsert_login(st: Store, email: str, name: str | None = None, avatar: str | None = None) -> dict[str, Any]:
-    """Create the user on first sign-in, refresh avatar + last_seen after. Name/username are theirs to edit:
+    """Create the user on first sign-in, refresh avatar + last_seen after. The name is theirs to edit:
     set from Google only once."""
     email = email.strip().lower()
     is_owner = 1 if email == owner_email() else 0
@@ -113,11 +112,11 @@ def owner_id(st: Store) -> int:
 
 
 def update_profile(st: Store, uid: int, data: dict[str, Any]) -> dict[str, Any]:
-    """Editable: display name, @username, help language, categories. Email and avatar come from Google."""
+    """Editable: display name, help language, categories. The @username is assigned once, so it stays unique."""
     from .categories import LANGS
 
-    if set(data) - {"name", "username", "help_lang", "categories"}:
-        raise UserError("only name, username, help language and categories can be changed")
+    if set(data) - {"name", "help_lang", "categories"}:
+        raise UserError("only name, help language and categories can be changed")
     sets, params = [], []
     if "name" in data:
         nm = " ".join(str(data["name"] or "").split())
@@ -125,17 +124,6 @@ def update_profile(st: Store, uid: int, data: dict[str, Any]) -> dict[str, Any]:
             raise UserError(f"name must be 1-{NAME_MAX} characters")
         sets.append("name = ?")
         params.append(nm)
-    if "username" in data:
-        un = str(data["username"] or "").strip().lstrip("@").lower()
-        if not USERNAME.match(un):
-            raise UserError("username: 3-20 characters, a-z, 0-9 and _ only")
-        if un in RESERVED:
-            raise UserError("that username is reserved")
-        taken = st.one("SELECT id FROM users WHERE username = ? AND id <> ?", (un, uid))
-        if taken:
-            raise UserError("that username is taken", 409)
-        sets.append("username = ?")
-        params.append(un)
     if "help_lang" in data:
         if data["help_lang"] not in ("none", *LANGS):
             raise UserError("unknown help language")

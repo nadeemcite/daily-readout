@@ -5,7 +5,7 @@
   POST  /api/read        Read-aloud recording (raw audio body, ?id=&seconds=) -> stumbled words, score
   POST  /api/revise      {id, text} -> one revision word marked and rescheduled
   POST  /api/speak       text with no pre-built clip -> Phonon MP3 from the local audio server
-  GET   /api/me          profile, usage, categories; PATCH changes name, username, help language, categories
+  GET   /api/me          profile, usage, categories; PATCH changes name, help language, categories
   GET   /media/{day}/{category}/{file}   Phonon audio
 Everything except /healthz, /assets/, /login and /auth/* needs a Google sign-in (auth.py)."""
 

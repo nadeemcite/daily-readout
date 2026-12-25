@@ -10,8 +10,6 @@
 .profile-form label { font-weight: 700; margin-top: 8px; }
 .profile-form input { font: inherit; padding: 10px 12px; border: var(--bw) solid var(--ink); border-radius: 12px; background: var(--white); }
 .profile-form input:disabled { opacity: .7; }
-.at-input { display: flex; align-items: center; gap: 6px; }
-.at-input input { flex: 1; }
 .profile-msg.err { color: var(--coral); font-weight: 700; }
 .usage { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
 .usage li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 2px dashed var(--ink-soft); padding-bottom: 6px; }

@@ -22,12 +22,9 @@ def test_profile_create_edit_and_validate(env):  # noqa: F811
     me = b.get("/api/me").json()
     assert me["user"]["email"] == B and me["user"]["username"] == "bob_builder" and not me["user"]["is_owner"]
     assert me["caps"]["read"] == 3 and me["user"]["help_lang"] is None
-    r = b.patch("/api/me", json={"name": "  Bob   B ", "username": "@Bobby_1"})
-    assert r.status_code == 200 and r.json()["user"]["name"] == "Bob B" and r.json()["user"]["username"] == "bobby_1"
-    for bad in ("ab", "has space", "admin", "x" * 21):
-        assert b.patch("/api/me", json={"username": bad}).status_code == 400, bad
-    as_user(A).get("/api/me")
-    assert as_user(A).patch("/api/me", json={"username": "bobby_1"}).status_code == 409
+    r = b.patch("/api/me", json={"name": "  Bob   B "})
+    assert r.status_code == 200 and r.json()["user"]["name"] == "Bob B" and r.json()["user"]["username"] == "bob_builder"
+    assert b.patch("/api/me", json={"username": "bobby_1"}).status_code == 400  # assigned, not editable
     assert b.patch("/api/me", json={"email": "x@y.z"}).status_code == 400
     assert b.patch("/api/me", json={"name": ""}).status_code == 400
     r = b.patch("/api/me", json={"name": "Evil"}, headers={"Origin": "https://evil.example"})

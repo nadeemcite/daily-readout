@@ -9,11 +9,10 @@ const LABEL: Record<string, string> = { read: "🎙️ Read-aloud recordings", g
 export default function ProfileForm({ me: initial }: { me: MePayload }) {
   const [me, setMe] = useState(initial);
   const [name, setName] = useState(initial.user.name || "");
-  const [username, setUsername] = useState(initial.user.username || "");
   const [msg, setMsg] = useState<{ t: string; err?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const u = me.user;
-  const dirty = name.trim() !== (u.name || "") || username.trim().toLowerCase() !== (u.username || "");
+  const dirty = name.trim() !== (u.name || "");
 
   const [choice, setChoice] = useState<{ t: string; err?: boolean } | null>(null);
   const scoring = me.categories.filter((c) => c.on && c.scored);
@@ -32,8 +31,8 @@ export default function ProfileForm({ me: initial }: { me: MePayload }) {
     ev.preventDefault();
     setBusy(true); setMsg(null);
     try {
-      const r = await api<MePayload>("/api/me", { name: name.trim(), username: username.trim().toLowerCase() }, "PATCH");
-      setMe(r); setName(r.user.name || ""); setUsername(r.user.username || "");
+      const r = await api<MePayload>("/api/me", { name: name.trim() }, "PATCH");
+      setMe(r); setName(r.user.name || "");
       setMsg({ t: "✅ Saved!" });
     } catch (e) { setMsg({ t: `😕 ${(e as Error).message}`, err: true }); }
     finally { setBusy(false); }
@@ -59,12 +58,6 @@ export default function ProfileForm({ me: initial }: { me: MePayload }) {
           <form className="profile-form" onSubmit={save}>
             <label htmlFor="p-name">Display name</label>
             <input id="p-name" value={name} maxLength={40} required onChange={(e) => setName(e.target.value)} />
-            <label htmlFor="p-user">Username</label>
-            <div className="at-input"><span>@</span>
-              <input id="p-user" value={username} minLength={3} maxLength={20} pattern="[a-zA-Z0-9_]{3,20}" required
-                autoCapitalize="off" autoComplete="off" spellCheck={false} onChange={(e) => setUsername(e.target.value)} />
-            </div>
-            <p className="small">3–20 letters, numbers or _. Usernames are unique.</p>
             <label htmlFor="p-email">Email</label>
             <input id="p-email" value={u.email} readOnly disabled />
             <div className="row">

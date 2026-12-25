@@ -6,7 +6,7 @@ A small page of English to read, listen to, learn from and play with, every day.
 
 - `frontend/`: Next.js app (today `/`, an older day `/d/<date>`, `/profile`). `npm run dev` with `BACKEND_URL=http://127.0.0.1:<api port>`.
 - `backend/`: FastAPI JSON API, sign-in, grading, the nightly generator. **All `readout` commands below run from `backend/`.**
-- Multi-user: any Google account can sign in. Each reader's answers, scores, streak and profile (name + `@username`)
+- Multi-user: any Google account can sign in. Each reader's answers, scores, streak and profile (display name; the `@username` is assigned)
   and list of words to revise are their own. Non-owners have daily caps
   (`users.daily_caps` in `backend/config.yaml`).
 
