@@ -61,3 +61,10 @@ values are never committed, logged or printed. `python -m readout secrets` shows
   `~/.config/readout/do-ca.crt` (600) and a gitignored 600 `.env`. At runtime the app reads
   `READOUT_DB_URL` (env/.env) or Secret Manager; with neither it falls back to SQLite `data/readout.sqlite3`.
 - Preview: `python -m readout serve` → http://127.0.0.1:8410/
+
+## How the cards are placed
+
+Phone: one column in reading order. From 900px: `frontend/src/lib/layout.ts` measures the real height of the reader's cards and
+splits them into two columns that end on about the same line, for any set of cards. Puzzles, tech word and comic always take the
+full width; one or two others may, and one column may be wider (7:5), when that fits better. `components/day/Board.tsx` applies it.
+Opening help or answering moves the cards below, but no card changes its column.

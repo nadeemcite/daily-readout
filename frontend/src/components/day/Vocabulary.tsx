@@ -8,7 +8,7 @@ import { useDay } from "./context";
 
 const RESULT: Record<string, string> = { correct: "🌟 Well done!", close: "👍 Almost there!", missed: "💡 Let's try again" };
 
-export function Vocabulary({ card, span }: { card: VocabularyCard; span: number }) {
+export function Vocabulary({ card }: { card: VocabularyCard }) {
   const { applied } = useDay();
   const w = card.content, max = card.parts.sentence;
   const saved = card.answers.sentence as Stored | undefined;
@@ -34,7 +34,7 @@ export function Vocabulary({ card, span }: { card: VocabularyCard; span: number 
   }
 
   return (
-    <section className={`card c-word span-${span}`} id="vocabulary">
+    <section className="card c-word" id="vocabulary">
       <span className="label">🔤 Word of the day</span>
       <div className="word-head">
         <div>

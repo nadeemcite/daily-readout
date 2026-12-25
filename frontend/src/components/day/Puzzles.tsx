@@ -201,7 +201,7 @@ function Spot({ card }: { card: PuzzlesCard }) {
 export function Puzzles({ card }: { card: PuzzlesCard }) {
   const n = Object.keys(card.answers.quiz?.answer.picks || {}).length;
   return (
-    <section className="card c-puzzle span-12" id="puzzles">
+    <section className="card c-puzzle" id="puzzles">
       <span className="label">🧩 Puzzles</span>
       <div className="puzzle-grid">
         <WordSearch card={card} />

@@ -1,6 +1,7 @@
 "use client";
 import type { Card, HomePayload, NoCard } from "@/lib/types";
 import { AskBox, YouAsked } from "./Asked";
+import { Board, Slot } from "./Board";
 import { Comic } from "./Comic";
 import { DayProvider, useDay } from "./context";
 import { Interview } from "./Interview";
@@ -13,14 +14,18 @@ import { Tech } from "./Tech";
 import { Days, Masthead, Welcome } from "./Top";
 import { Vocabulary } from "./Vocabulary";
 
-function OneCard({ card, wide }: { card: Card | NoCard; wide: boolean }) {
+// Strips and boards that need the full width; and how much we mind giving it to a card that doesn't.
+const WIDE = new Set(["puzzles", "tech_word", "comic"]);
+const COST: Record<string, number> = { research_paper: 90, interview: 120, curious_fact: 130 };
+
+function OneCard({ card }: { card: Card | NoCard }) {
   if (card.id === null) {
-    return <section className="card span-12"><span className="label">{card.name}</span><p>This one comes with the next edition.</p></section>;
+    return <section className="card"><span className="label">{card.name}</span><p>This one comes with the next edition.</p></section>;
   }
   const c = card as Card;
   switch (c.key) {
-    case "vocabulary": return <Vocabulary card={c} span={wide ? 12 : 7} />;
-    case "story": return <ReadAloud card={c} span={wide ? 12 : 5} />;
+    case "vocabulary": return <Vocabulary card={c} />;
+    case "story": return <ReadAloud card={c} />;
     case "puzzles": return <Puzzles card={c} />;
     case "idiom": return <Idiom card={c} />;
     case "conversation": return <Conversation card={c} />;
@@ -35,21 +40,19 @@ function OneCard({ card, wide }: { card: Card | NoCard; wide: boolean }) {
 
 function Body() {
   const { H, problem } = useDay();
-  const there = new Set(H.cards.filter((c) => c.id !== null).map((c) => c.key));
-  const pair = there.has("vocabulary") && there.has("story"); // these two share a row on a wide screen
   return (
     <>
       <Masthead />
       <Days />
       {problem ? <div className="load-warn" role="alert">⚠️ {problem}</div> : null}
-      <main className="paper">
-        <Welcome />
-        {H.day === H.today ? <Revise /> : null}
-        <YouAsked />
-        {H.cards.map((c) => <OneCard key={`${c.key}${c.id}`} card={c} wide={!pair} />)}
-        {H.day === H.today ? <AskBox /> : null}
-        {H.day ? null : <p className="card span-12">The first edition arrives tonight. Come back tomorrow!</p>}
-      </main>
+      <Board key={H.cards.map((c) => c.key).join()}>
+        <Slot wide><Welcome /></Slot>
+        {H.day === H.today ? <Slot cost={60}><Revise /></Slot> : null}
+        <Slot cost={80}><YouAsked /></Slot>
+        {H.cards.map((c) => <Slot key={`${c.key}${c.id}`} wide={c.id !== null && WIDE.has(c.key)} cost={COST[c.key]}><OneCard card={c} /></Slot>)}
+        {H.day === H.today ? <Slot cost={50}><AskBox /></Slot> : null}
+        {H.day ? null : <Slot wide><p className="card">The first edition arrives tonight. Come back tomorrow!</p></Slot>}
+      </Board>
       <footer className="foot">
         <p>Each day stays open for 14 days. Your streak, scores and word list are kept.</p>
         <p><a href="/profile">Your profile</a> · <a href="#top">Back to top ↑</a></p>

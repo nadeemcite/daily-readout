@@ -31,7 +31,7 @@ export function Interview({ card }: { card: InterviewCard }) {
 
   const g = res?.feedback;
   return (
-    <section className="card c-interview span-12" id="interview">
+    <section className="card c-interview" id="interview">
       <span className="label">🎤 Interview question</span>
       <div className="iv-meta"><span className="chip">{iv.topic}</span> <span className={`chip diff-${iv.difficulty}`}>{iv.difficulty}</span></div>
       <h2 className="question">{iv.question}</h2>

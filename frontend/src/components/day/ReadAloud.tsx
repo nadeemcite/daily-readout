@@ -83,7 +83,7 @@ function Tip({ card, anchor, word, onClose, recording }: {
   );
 }
 
-export function ReadAloud({ card, span }: { card: StoryCard; span: number }) {
+export function ReadAloud({ card }: { card: StoryCard }) {
   const { applied } = useDay();
   const v = useVoice();
   const ra = card.content, max = card.parts.read;
@@ -151,7 +151,7 @@ export function ReadAloud({ card, span }: { card: StoryCard; span: number }) {
   }
 
   return (
-    <section className={`card c-read span-${span}`} id="story">
+    <section className="card c-read" id="story">
       <span className="label">📣 Story: read it aloud</span>
       <h2>{ra.title}</h2>
       <div className="rec">

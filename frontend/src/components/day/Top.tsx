@@ -89,7 +89,7 @@ export function Welcome() {
     try { await chooseLang(l); } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
   return (
-    <section className="card c-welcome span-12" id="welcome">
+    <section className="card c-welcome" id="welcome">
       <span className="label">👋 Welcome</span>
       <h2>Which language should help be in?</h2>
       <p>Everything here is in English. When a word or a joke is hard, open a short help note in this language. You can change it in your profile.</p>

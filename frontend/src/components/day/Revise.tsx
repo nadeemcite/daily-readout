@@ -30,7 +30,7 @@ export function Revise() {
   const next = () => { setAt((n) => n + 1); setRes(null); setText(""); setErr(null); };
 
   return (
-    <section className="card c-revise span-12" id="revise">
+    <section className="card c-revise" id="revise">
       <span className="label">🔁 Words to revise</span>
       {c ? (
         <>

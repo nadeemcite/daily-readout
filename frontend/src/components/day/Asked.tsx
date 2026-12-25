@@ -11,7 +11,7 @@ export function YouAsked() {
   const a = H.asked.answer;
   if (!a) return null;
   return (
-    <section className="card c-asked span-12" id="you_asked">
+    <section className="card c-asked" id="you_asked">
       <span className="label">🙋 You asked</span>
       <p className="asked-q">“{a.question}”</p>
       {a.content ? (
@@ -44,7 +44,7 @@ export function AskBox() {
   }
 
   return (
-    <section className="card c-wish span-12" id="ask">
+    <section className="card c-wish" id="ask">
       <span className="label">💡 Ask anything</span>
       <h2>What do you want to know?</h2>
       <p>Ask one thing, and the answer comes with the next edition. Only you can see it. One answer a day.</p>

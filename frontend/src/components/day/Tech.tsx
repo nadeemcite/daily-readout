@@ -174,7 +174,7 @@ function Steps({ scene, steps, labels, term }: { scene: string; steps: { label: 
 export function Tech({ card }: { card: TechCard }) {
   const t = card.content;
   return (
-    <section className="card c-tech span-12" id="tech_word">
+    <section className="card c-tech" id="tech_word">
       <span className="label">🤖 Tech word</span>
       <div className="tech-grid">
         <div>

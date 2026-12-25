@@ -21,7 +21,7 @@ export function Comic({ card }: { card: ComicCard }) {
     return () => io.disconnect();
   }, []);
   return (
-    <section className="card c-comic span-12" id="comic">
+    <section className="card c-comic" id="comic">
       <span className="label">😄 Comic</span>
       <h2 className="comic-title">{c.title}</h2>
       <div className={`strip${anim ? ` ${anim}` : ""}`} ref={strip}>

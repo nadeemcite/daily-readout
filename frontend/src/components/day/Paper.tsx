@@ -5,7 +5,7 @@ import { Help, SpeakButton } from "./common";
 export function Paper({ card }: { card: PaperCard }) {
   const p = card.content;
   return (
-    <section className="card c-flash span-12" id="research_paper">
+    <section className="card c-flash" id="research_paper">
       <span className="label">📜 Research paper</span>
       <span className="sticker sticker-series">#{p.no} of 100</span>
       <h2><a href={p.link} target="_blank" rel="noopener noreferrer">{p.paper}</a> <span className="year">{p.year}</span></h2>
