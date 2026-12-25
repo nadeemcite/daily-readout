@@ -6,6 +6,7 @@
   generate  up to three tries across the models, then the lite fallback: an edition is never missed
   publish   mark the edition published (the site reads it from the database)
   audio     Phonon story track + clips for this edition
+  categories  the new content, one category at a time (readout/categories/); stage 3 of the replan shows it
 
 Every step's outcome goes to data/status.json; failures go to data/alerts.jsonl. Re-running the same date
 is safe: nothing is generated twice.
@@ -90,7 +91,11 @@ def run(*, now: datetime | None = None, day: date | None = None, dry_run: bool =
         rep.notes.append("another daily run holds the lock")
         return rep
     try:
-        _run(rep, day, audio=audio, store=store, llm_transport=llm_transport)
+        st = store or Store.open()
+        try:
+            _run(rep, day, audio=audio, st=st, llm_transport=llm_transport)
+        finally:  # the old page and the new categories never stop each other
+            _categories(rep, day, audio=audio, st=st, llm_transport=llm_transport)
     except Exception as e:  # noqa: BLE001 - never die silently
         rep.step("crash", f"{type(e).__name__}: {e}", failed=True)
         alerts.alert("daily", f"daily job crashed: {type(e).__name__}: {e}", day=day)
@@ -107,9 +112,7 @@ def run(*, now: datetime | None = None, day: date | None = None, dry_run: bool =
     return rep
 
 
-def _run(rep: Report, day: date, *, audio: bool, store: Store | None, llm_transport: Any) -> None:
-    st = store or Store.open()
-
+def _run(rep: Report, day: date, *, audio: bool, st: Store, llm_transport: Any) -> None:
     # generate (retry + lite live in generator.generate)
     loaded = _load(st, day)
     if loaded:
@@ -145,6 +148,19 @@ def _run(rep: Report, day: date, *, audio: bool, store: Store | None, llm_transp
     except Exception as e:  # noqa: BLE001 - the page still works: it asks the audio server for clips
         rep.step("audio", str(e), failed=True)
         alerts.alert("audio", f"audio build failed: {e}", day=day)
+
+
+def _categories(rep: Report, day: date, *, audio: bool, st: Store, llm_transport: Any) -> None:
+    """The new per-category content. Nothing shows it yet (the home page that does is replan stage 3)."""
+    from .categories import run as categories
+
+    for key, r in categories.generate(st, day, transport=llm_transport, audio=audio).items():
+        rep.step(key, r["result"], failed=not r["ok"])
+        rep.notes += [f"{key}: {n}" for n in r["notes"]]
+        if not r["ok"]:
+            alerts.alert(key, f"{day} {key}: {r['result']}", day=day)
+        elif r["result"].startswith("spare"):
+            alerts.alert(key, f"{day}: the models failed for {key}, a spare went out", level="warning", day=day)
 
 
 def _plan(rep: Report, day: date, now: datetime, is_armed: bool, store: Store | None) -> Report:

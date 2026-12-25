@@ -39,6 +39,15 @@ def main(argv: list[str] | None = None) -> int:
     gl.add_argument("--no-audio", action="store_true")
     u = sub.add_parser("usage", help="LLM tokens + cost for a date")
     u.add_argument("--date")
+    ct = sub.add_parser("categories", help="category content: status | generate | evals (see readout/categories/)")
+    ct.add_argument("action", choices=["status", "generate", "evals"])
+    ct.add_argument("--date", help="generate/status: YYYY-MM-DD (default: today)")
+    ct.add_argument("--no-audio", action="store_true")
+    ct.add_argument("--category", action="append", help="evals: only this one (repeatable)")
+    ct.add_argument("--model", action="append", help="evals: this model instead of the configured ones (repeatable)")
+    ct.add_argument("--lang", action="append", help="evals: judge the help in this language, not the English content")
+    ct.add_argument("--approve", action="store_true", help="evals: let the nightly job use what passed")
+    ct.add_argument("--show", action="store_true", help="evals: also print the generated text")
     # ---- P5 automation
     dl = sub.add_parser("daily", help="the 21:00 job (gate, generate, publish, audio)")
     dl.add_argument("--dry-run", action="store_true", help="show what would happen; write nothing")
@@ -148,6 +157,8 @@ def main(argv: list[str] | None = None) -> int:
         day = _day(a.date)
         u = llm.usage(Store.open(), day)
         print(f"{day}: {u}")
+    elif a.cmd == "categories":
+        return _categories(a)
     elif a.cmd in ("daily", "automation", "alerts"):
         return _p5(a)
     elif a.cmd == "serve":
@@ -156,6 +167,58 @@ def main(argv: list[str] | None = None) -> int:
         from .config import load_config
 
         uvicorn.run("readout.app:app", host=a.host, port=a.port or load_config()["site"]["preview_port"])
+    return 0
+
+
+def _categories(a: argparse.Namespace) -> int:
+    from .categories import CATEGORIES, LANGS, evals, run
+    from .store import Store
+
+    if a.action == "evals":
+        ok = True
+        for key in a.category or CATEGORIES:
+            cat = CATEGORIES[key]
+            contents = []
+            if a.lang:  # explain English that already passed: written by the category's first approved model
+                writer = evals.approved(cat, run.settings(key)["models"])
+                if not writer:
+                    print(f"{key}: approve the English content first")
+                    return 1
+                contents = [run.write(cat, c, writer)[0] for c in cat.cases]
+            for lang in a.lang or [None]:
+                for m in a.model or (run.settings("help")["models"][lang] if lang else run.settings(key)["models"]):
+                    rep = evals.run_help(cat, contents, lang, m) if lang else evals.run_content(cat, m)
+                    print(f"{'PASS' if rep.passed else 'FAIL'} {rep.name:20} {m:22} " +
+                          " ".join(f"{k} {rep.score(k)}" for k in evals.PASS), flush=True)
+                    for c in rep.cases:
+                        if c.error or c.retries or c.judge_caught_bad is False or (c.verdict and c.verdict.problems):
+                            print(f"     {c.label}: {c.error or ''} retries {c.retries}"
+                                  f"{' JUDGE MISSED THE SPOILED COPY' if c.judge_caught_bad is False else ''} "
+                                  f"{c.verdict.problems if c.verdict else ''}")
+                        if a.show and c.content:
+                            print(f"     {c.label}: {run.dumps(c.content, drop=('speak', 'glossary', 'puzzle'))}")
+                    if a.approve and rep.passed:
+                        evals.approve(cat, rep, lang)
+                    ok &= rep.passed
+        return 0 if ok else 1
+
+    st, day = Store.open(), _day(a.date)
+    if a.action == "generate":
+        res = run.generate(st, day, audio=not a.no_audio)
+        for key, r in res.items():
+            print(f"  {key:12} {r['result']}")
+            for n in r["notes"]:
+                print(f"      note: {n}")
+        return 0 if all(r["ok"] for r in res.values()) else 1
+    for key, cat in CATEGORIES.items():
+        users = run.users_of(st, key)
+        langs = run.langs_of(users)
+        spares = st.val("SELECT COUNT(*) FROM content_spares WHERE category = ?", (key,))
+        print(f"{key:12} users {len(users)}, help {'/'.join(langs) or '-'}, {day}: "
+              f"{'ready' if run.load(st, day, key) else 'none'}, spares {spares}")
+        print(f"{'':12} approved: {evals.approved(cat, run.settings(key)['models'])}")
+        for lang in LANGS:
+            print(f"{'':12} {lang}: {evals.approved(cat, run.settings('help')['models'][lang], lang)}")
     return 0
 
 

@@ -80,34 +80,46 @@ def manifest_path(date: str) -> Path:
     return AUDIO_DIR / date / "manifest.json"
 
 
-def audio_id(ed: Edition) -> str:
+def _track_id(speak: str) -> str:
     s = settings()
-    return _key(s["model"], s["quant"], s["voice"], s["seed"], s["pause_ms"], s["bitrate"], ed.read_aloud.speak)
+    return _key(s["model"], s["quant"], s["voice"], s["seed"], s["pause_ms"], s["bitrate"], speak)
+
+
+def audio_id(ed: Edition) -> str:
+    return _track_id(ed.read_aloud.speak)
 
 
 def load_manifest(ed: Edition) -> dict[str, Any] | None:
     """Manifest for this edition's current spoken script, or None if audio is missing/stale."""
-    p = manifest_path(ed.date.isoformat())
+    return load_track(ed.read_aloud.speak, AUDIO_DIR / ed.date.isoformat())
+
+
+def load_track(speak: str, out_dir: Path) -> dict[str, Any] | None:
+    p = out_dir / "manifest.json"
     if not p.exists():
         return None
     m = json.loads(p.read_text())
-    if m.get("id") != audio_id(ed) or not (p.parent / m["file"]).exists():
+    if m.get("id") != _track_id(speak) or not (p.parent / m["file"]).exists():
         return None
     return m
 
 
 def build_read_audio(ed: Edition, force: bool = False) -> dict[str, Any]:
     """Synthesize the Read-Aloud script (skips work when nothing changed)."""
+    return build_track(ed.read_aloud.speak, AUDIO_DIR / ed.date.isoformat(), force)
+
+
+def build_track(speak: str, out_dir: Path, force: bool = False) -> dict[str, Any]:
     import numpy as np
 
-    if not force and (m := load_manifest(ed)):
+    if not force and (m := load_track(speak, out_dir)):
         return m
     s = settings()
     engine = _engine()
     rate = engine.sample_rate
     pause = np.zeros(int(rate * s["pause_ms"] / 1000), dtype="float32")
     parts, timings, t = [], [], 0.0
-    for i, sent in enumerate(sentences(ed.read_aloud.speak)):
+    for i, sent in enumerate(sentences(speak)):
         pcm = _sentence_pcm(sent)
         if i:
             parts.append(pause)
@@ -117,16 +129,15 @@ def build_read_audio(ed: Edition, force: bool = False) -> dict[str, Any]:
         t += len(pcm) / rate
     audio = np.concatenate(parts)
 
-    out_dir = AUDIO_DIR / ed.date.isoformat()
     out_dir.mkdir(parents=True, exist_ok=True)
-    aid = audio_id(ed)
+    aid = _track_id(speak)
     name = f"read-{aid[:10]}.mp3"
     _write_mp3(audio, rate, out_dir / name)
     for old in out_dir.glob("read-*.mp3"):
         if old.name != name:
             old.unlink()
     m = {"id": aid, "file": name, "voice": s["voice"], "duration": round(t, 3), "sentences": timings}
-    manifest_path(ed.date.isoformat()).write_text(json.dumps(m, indent=1))
+    (out_dir / "manifest.json").write_text(json.dumps(m, indent=1))
     return m
 
 
@@ -189,14 +200,17 @@ def load_clips(ed: Edition) -> dict[str, str]:
 
 
 def build_clips(ed: Edition, force: bool = False) -> dict[str, str]:
-    """Synthesize the missing Word Wall clips (sentence PCM is cached, so rebuilds are cheap)."""
+    return build_clip_files(clip_texts(ed), AUDIO_DIR / ed.date.isoformat(), force)
+
+
+def build_clip_files(texts: dict[str, tuple[str, float | None]], out_dir: Path, force: bool = False) -> dict[str, str]:
+    """Synthesize the missing clips (sentence PCM is cached, so rebuilds are cheap); drop the ones no longer used."""
     import numpy as np
 
-    out_dir = AUDIO_DIR / ed.date.isoformat()
     out_dir.mkdir(parents=True, exist_ok=True)
     rate = _engine().sample_rate
     names: dict[str, str] = {}
-    for k, (text, tempo) in clip_texts(ed).items():
+    for k, (text, tempo) in texts.items():
         name = names[k] = clip_name(text, tempo)
         if force or not (out_dir / name).exists():
             pcm = np.concatenate([_sentence_pcm(s) for s in sentences(text)] or [_sentence_pcm(text)])

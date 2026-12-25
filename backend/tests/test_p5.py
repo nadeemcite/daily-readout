@@ -103,7 +103,10 @@ def test_arm_switch_defaults_off():
 
 # ---------------------------------------------------------------- daily job end to end
 @pytest.fixture
-def world(st):  # noqa: F811
+def world(st, monkeypatch):  # noqa: F811
+    from readout.categories import run as categories
+
+    monkeypatch.setattr(categories, "generate", lambda *a, **k: {})  # has its own tests: test_categories.py
     wordbank.import_bank(st, BANK, LOG)
     return st
 

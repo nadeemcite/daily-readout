@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -140,7 +141,9 @@ def chat_json(
     _log(entry, store)
     if use_cache:
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        cache.write_text(json.dumps({"model": model, "content": content}), encoding="utf-8")
+        tmp = cache.with_suffix(f".{threading.get_ident()}.tmp")  # never let another thread read half a file
+        tmp.write_text(json.dumps({"model": model, "content": content}), encoding="utf-8")
+        tmp.replace(cache)
     return Reply(content, model, pt, ct, entry["cost_usd"], False, entry["duration_ms"], key)
 
 

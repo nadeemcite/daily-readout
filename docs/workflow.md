@@ -36,6 +36,28 @@ erDiagram
   streaks { int id PK; date day; int completed; real score; int current_streak; int best_streak; json badges }
 ```
 
+### Categories (migration 0007, not shown on the site yet)
+
+```mermaid
+erDiagram
+  users ||--o{ user_categories : has_on
+  users ||--o{ content_answers : gives
+  daily_content ||--o{ content_help : explained_by
+  daily_content ||--o{ content_answers : receives
+  users { int id PK; text help_lang }
+  user_categories { int user_id PK; text category PK }
+  daily_content { int id PK; date day; text category; json content; text model; int spare }
+  content_help { int id PK; int content_id FK; text lang; json help; text model }
+  content_answers { int id PK; int user_id FK; int content_id FK; text part; json answer; real score; real max_score }
+  content_spares { int id PK; text category; text topic; json content; text model }
+  content_history { date day PK; text category PK; text topic; text title }
+```
+
+Content is made once in English per day and category. Help is made only for languages in use.
+No rows in `user_categories` = the default set. `help_lang` NULL = not asked yet.
+After the edition, the nightly job makes the categories one by one: writer → checks in code →
+AI editor → (rewrite, or a spare if every model fails) → help (also read by the editor) → audio.
+
 ## Curiosity Inbox
 Wishes enter only through the edition's "Kuch naya jaanna hai?" box (POST `/api/wish`, P3). `wishes.source` allows only `edition` (migration 0003); there is no other import.
 

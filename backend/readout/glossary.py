@@ -40,7 +40,8 @@ def prompt(text: str, words: list[str]) -> str:
         "word = the word exactly as listed; pos = its part of speech in the story (noun, verb, adjective, adverb, "
         "pronoun, preposition, conjunction, determiner, interjection, or proper noun); meaning = what it means "
         "HERE, in this story, in plain simple English (max 15 words), without using the word itself. For a name, "
-        "say who or what it is in the story. For small words like 'the' or 'of', say what job the word does.\n"
+        "say who or what it is in the story. If the word is part of a phrase there (gave up, one by one), "
+        "explain the phrase. For small words like 'the' or 'of', say what job the word does.\n"
         "Keep the list order. Do not skip words.\n\nStory:\n" + text + "\n\nWords:\n" + rows
     )
 
@@ -48,11 +49,17 @@ def prompt(text: str, words: list[str]) -> str:
 def make(ed: Edition, *, day: date, store: Any = None, models: list[str] | None = None, attempts: Any = None,
          transport: llm.Transport | None = None) -> dict[str, GlossEntry]:
     """Glossary for the edition's story (raises GenerationError if no model gives a usable one)."""
-    from .generator import Attempts, _ask
-
     if ed.read_aloud is None:
         return {}
-    words = story_words(ed.read_aloud.text)
+    return make_for_text(ed.read_aloud.text, day=day, store=store, models=models, attempts=attempts,
+                         transport=transport)
+
+
+def make_for_text(text: str, *, day: date, store: Any = None, models: list[str] | None = None, attempts: Any = None,
+                  transport: llm.Transport | None = None) -> dict[str, GlossEntry]:
+    from .generator import Attempts, _ask
+
+    words = story_words(text)
     if models is None:
         cfg = load_config().get("llm", {})
         models = list(cfg.get("content_models") or ["deepseek-v4.1-flash", "kimi-k3"])
@@ -63,7 +70,7 @@ def make(ed: Edition, *, day: date, store: Any = None, models: list[str] | None 
         if len(missing) > len(words) * (1 - MIN_COVERAGE):
             raise ValueError(f"meanings are missing for: {missing[:20]}")
 
-    out, _ = _ask(GlossOut, prompt(ed.read_aloud.text, list(words.values())), purpose="glossary", temperature=0.0,
+    out, _ = _ask(GlossOut, prompt(text, list(words.values())), purpose="glossary", temperature=0.0,
                   max_tokens=int(load_config().get("llm", {}).get("glossary_max_tokens", 7000)), day=day,
                   store=store, models=models, check=check, attempts=attempts or Attempts(), transport=transport)
     gloss: dict[str, GlossEntry] = {}

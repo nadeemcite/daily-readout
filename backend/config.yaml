@@ -41,6 +41,24 @@ llm:
   # cost is 0; fill this in if a metered provider is used.
   prices: {}
 
+# Categories (readout/categories/): each has its own models, tried in order. A model is used only after
+# `readout categories evals --approve` passed for it with the current prompt (readout/categories/approved.json).
+categories:
+  spares: 2                  # ready-made items kept per category for a night when every model fails
+  defaults: {models: ["deepseek-v4.1-flash", "kimi-k3"], temperature: 0.5, max_tokens: 2500, want: 4}
+  vocabulary: {temperature: 0.3}
+  story: {models: ["kimi-k3"], temperature: 0.7, max_tokens: 8000, want: 5}   # want: editor score to stop at
+  puzzles: {temperature: 0.3}
+  comic: {models: ["kimi-k3.1-pro"], temperature: 0.8, max_tokens: 8000, want: 5}
+  help:                      # one model list per language
+    max_tokens: 1500
+    models:
+      hinglish: ["deepseek-v4.1-flash", "kimi-k3"]
+      hindi: ["deepseek-v4.1-flash", "kimi-k3"]
+      thai: ["deepseek-v4.1-flash", "kimi-k3", "kimi-k3.1-pro"]   # only the ones approved for a category are used
+  editor: {models: ["glm-5.3", "minimax-m3"], max_tokens: 1500, rounds: 4}   # nightly: reads each draft, sends bad ones back
+  judge: {models: ["glm-5.4", "deepseek-v4-pro:0813"], max_tokens: 1500}   # evals only; never the writer or the editor
+
 # Grading (P3): a cheap, fast Ollama Cloud model; strict JSON, temperature 0, cached, logged.
 # Second model is the one retry; if both fail, a rules-based fallback grade is stored.
 grading:

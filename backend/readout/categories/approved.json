@@ -1,0 +1,210 @@
+{
+ "comic": {
+  "kimi-k3.1-pro": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "55f7c3d976599850",
+   "fun": 4,
+   "level": 4.4,
+   "on": "2026-12-24"
+  }
+ },
+ "comic/hindi": {
+  "kimi-k3": {
+   "accuracy": 4,
+   "cases": 5,
+   "fingerprint": "2de83477c14bc579",
+   "fun": 3.8,
+   "level": 4.2,
+   "on": "2026-12-25"
+  }
+ },
+ "comic/hinglish": {
+  "kimi-k3": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "42d1353caa6e2cfe",
+   "fun": 4.6,
+   "level": 4.8,
+   "on": "2026-12-25"
+  }
+ },
+ "comic/thai": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.2,
+   "cases": 5,
+   "fingerprint": "98ef3f75000e8fe4",
+   "fun": 4.2,
+   "level": 4.8,
+   "on": "2026-12-25"
+  },
+  "kimi-k3.1-pro": {
+   "accuracy": 4.4,
+   "cases": 5,
+   "fingerprint": "e740c152a1454b38",
+   "fun": 4.2,
+   "level": 4.6,
+   "on": "2026-12-25"
+  }
+ },
+ "puzzles": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 5,
+   "cases": 5,
+   "fingerprint": "b07ec515e8d87747",
+   "fun": 4,
+   "level": 4.8,
+   "on": "2026-12-24"
+  },
+  "kimi-k3": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "b07ec515e8d87747",
+   "fun": 4,
+   "level": 5,
+   "on": "2026-12-24"
+  }
+ },
+ "puzzles/hindi": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "2f82e186d46e7c3c",
+   "fun": 4,
+   "level": 4.6,
+   "on": "2026-12-25"
+  }
+ },
+ "puzzles/hinglish": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "504b26ab67e1a793",
+   "fun": 4.2,
+   "level": 4.8,
+   "on": "2026-12-25"
+  }
+ },
+ "puzzles/thai": {
+  "kimi-k3": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "e7b2812de23c42b6",
+   "fun": 4.6,
+   "level": 4.8,
+   "on": "2026-12-25"
+  }
+ },
+ "story": {
+  "kimi-k3": {
+   "accuracy": 4.4,
+   "cases": 5,
+   "fingerprint": "e600f300d3cac982",
+   "fun": 4.2,
+   "level": 4.8,
+   "on": "2026-12-24"
+  }
+ },
+ "story/hindi": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "f1dd6df5518a6fef",
+   "fun": 4,
+   "level": 4.6,
+   "on": "2026-12-25"
+  }
+ },
+ "story/hinglish": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.2,
+   "cases": 5,
+   "fingerprint": "e36ce668bab22cf6",
+   "fun": 4.4,
+   "level": 5,
+   "on": "2026-12-25"
+  }
+ },
+ "story/thai": {
+  "kimi-k3": {
+   "accuracy": 4.2,
+   "cases": 5,
+   "fingerprint": "9454bffe48dbbaf7",
+   "fun": 4,
+   "level": 5,
+   "on": "2026-12-25"
+  }
+ },
+ "vocabulary": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "f1652747e9ba0541",
+   "fun": 4.2,
+   "level": 4.8,
+   "on": "2026-12-24"
+  },
+  "kimi-k3": {
+   "accuracy": 4.4,
+   "cases": 5,
+   "fingerprint": "f1652747e9ba0541",
+   "fun": 4.4,
+   "level": 5,
+   "on": "2026-12-24"
+  }
+ },
+ "vocabulary/hindi": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.4,
+   "cases": 5,
+   "fingerprint": "13ba3f9e41682e24",
+   "fun": 4.2,
+   "level": 4.6,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.4,
+   "cases": 5,
+   "fingerprint": "27d560017412de4a",
+   "fun": 3.6,
+   "level": 4.2,
+   "on": "2026-12-24"
+  }
+ },
+ "vocabulary/hinglish": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "061ecba8dcbe8339",
+   "fun": 4.2,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "66070cf272af5c4a",
+   "fun": 4.2,
+   "level": 5,
+   "on": "2026-12-24"
+  }
+ },
+ "vocabulary/thai": {
+  "deepseek-v4.1-flash": {
+   "accuracy": 4.8,
+   "cases": 5,
+   "fingerprint": "58d1995e9f30686e",
+   "fun": 4.2,
+   "level": 5,
+   "on": "2026-12-25"
+  },
+  "kimi-k3": {
+   "accuracy": 4.6,
+   "cases": 5,
+   "fingerprint": "56b18608d3db2c5c",
+   "fun": 4.6,
+   "level": 5,
+   "on": "2026-12-25"
+  }
+ }
+}

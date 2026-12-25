@@ -1,0 +1,101 @@
+"""Puzzle page: word search, quick quiz, spot the wrong word. The model writes clues and sentences; code builds
+the puzzles and holds the answers (readout.puzzles)."""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+
+from pydantic import Field
+
+from ..puzzles import PuzzleWord, build_puzzle, uses_word
+from ..schema import Puzzle, Strict
+from .base import Category, Ctx, WordHelp, same_words
+
+
+class Clue(Strict):
+    word: str
+    clue: str = Field(max_length=70, description="short word-search clue, without the word")
+    meaning: str = Field(max_length=120, description="plain meaning, without the word")
+    sentence_a: str = Field(description="sentence using the exact word once")
+    sentence_b: str = Field(description="a different sentence using the exact word once")
+
+
+class Draft(Strict):
+    words: list[Clue] = Field(min_length=5, max_length=5)
+
+
+class Content(Strict):
+    words: list[Clue]
+    puzzle: Puzzle
+
+
+class Help(Strict):
+    words: list[WordHelp]
+
+
+class Puzzles(Category[Content]):
+    key, name, scored = "puzzles", "Puzzle page", True
+    draft, content, help = Draft, Content, Help
+    judge = (
+        "A puzzle page built from five words. accuracy: every clue and meaning is right for its word; each quiz "
+        "question has exactly one right answer among its options and the marked answer is it; a fill-in-the-blank "
+        "sentence fits its answer clearly better than the other four words; in 'spot the wrong word' the marked word "
+        "is clearly wrong there and the fix is right. level: clues and sentences are simpler than the words. fun: "
+        "clues make you think a little, sentences are lively."
+    )
+    cases = tuple(Ctx(date(2026, 1, 5 + i), w[0], words=w) for i, w in enumerate((
+        ("reluctant", "bargain", "clumsy", "mend", "gossip"),
+        ("candid", "crave", "stingy", "fragile", "postpone"),
+        ("wander", "soothe", "greedy", "vague", "persuade"),
+        ("doubt", "share", "adapt", "cautious", "motivate"), ("shallow", "hurry", "tidy", "blame", "witty"))))
+
+    def prompt(self, ctx: Ctx) -> str:
+        return (
+            "Write clues and sentences for a puzzle page. For each word, in the same order and spelling:\n"
+            "clue = a short playful clue, at most 60 characters, without the word.\n"
+            "meaning = plain English, at most 12 words, without the word.\n"
+            "sentence_a, sentence_b = two different lively sentences, at most 16 words, each using the exact word once, "
+            "not in quotes. The sentence will be shown with the word missing, so give enough context that only this "
+            f"word fits and none of the other words in the list could: {', '.join(ctx.words)}."
+        )
+
+    def build(self, draft: Draft, ctx: Ctx) -> Content:
+        if [c.word.strip().lower() for c in draft.words] != list(ctx.words):
+            raise ValueError(f"words must be exactly, in order: {list(ctx.words)}")
+        for c in draft.words:
+            for s in (c.sentence_a, c.sentence_b):
+                if not uses_word(s, c.word):
+                    raise ValueError(f'sentence for "{c.word}" must contain the exact word: {s!r}')
+            if uses_word(c.clue, c.word) or uses_word(c.meaning, c.word):
+                raise ValueError(f'clue and meaning for "{c.word}" must not contain the word')
+        pw = [PuzzleWord(c.word.strip().lower(), c.clue, c.meaning.rstrip("."), c.sentence_a, c.sentence_b)
+              for c in draft.words]
+        puzzle = build_puzzle(pw[0], pw[1:], seed=ctx.day.isoformat())
+        return Content(words=draft.words, puzzle=Puzzle.model_validate(puzzle))
+
+    def topic(self, content: Content, ctx: Ctx) -> tuple[str, str | None]:
+        return " ".join(c.word.lower() for c in content.words), None
+
+    def review_view(self, content: Content) -> str:
+        """The page only: the raw sentences are not shown to readers."""
+        words = [{"word": c.word, "clue": c.clue, "meaning": c.meaning} for c in content.words]
+        page = content.puzzle.model_dump(mode="json", include={"quiz", "spot_the_wrong_word"})
+        return json.dumps({"word_search": words, **page}, ensure_ascii=False)
+
+    def help_prompt(self, content: Content) -> str:
+        rows = "\n".join(f"- {c.word}: {c.meaning}" for c in content.words)
+        return ("words = for each word, in this order, the word in English and its meaning (at most 8 words):\n" + rows)
+
+    def check_help(self, content: Content, help: Help) -> None:
+        same_words(help.words, [c.word for c in content.words])
+
+    def spoil(self, content: Content) -> Content:
+        d = content.model_dump()
+        for q in d["puzzle"]["quiz"]:  # mark a wrong option as the answer
+            if q["type"] == "mcq":
+                q["answer"] = (q["answer"] + 1) % len(q["options"])
+        return Content.model_validate(d)
+
+
+CATEGORY = Puzzles()

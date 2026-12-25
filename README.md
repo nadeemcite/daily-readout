@@ -144,6 +144,30 @@ P5 (automation):
 - Alerts: `data/alerts.jsonl` holds one JSON line per alert; `data/status.json` holds the last run's step results,
   armed, the next run times and the unacknowledged count. Messages are scrubbed of tokens.
 
+Categories (replan stage 2, `backend/readout/categories/`): content is moving from one fixed page to separate
+categories: vocabulary, story, puzzles, comic. The nightly job already makes them, next to the old edition; the pages
+that show them come in stage 3.
+
+```bash
+.venv/bin/python -m readout categories status                 # who needs what, spares, which models are approved
+.venv/bin/python -m readout categories generate [--date D]    # what the nightly job does; safe to re-run
+.venv/bin/python -m readout categories evals [--category story] [--lang thai] [--model M] [--show] [--approve]
+```
+
+- One module per category: prompt, schema, rule checks, eval cases, help text. Its models are in `config.yaml` under
+  `categories`. Only categories that some user has on are made, one after the other; one failing never stops the rest.
+- Flow: code picks the word (`words.txt`, never anyone's private list) and theme -> the model writes -> rule checks ->
+  an editor model sends weak drafts back -> help in each language in use (separate calls,
+  read by the editor too) -> Phonon audio. If every
+  try fails, a ready-made spare goes out; each night refills up to two spares per category.
+- Evals: five fixed cases per category and per help language, scored by a judge model that is neither the writer nor the
+  editor, and that must also reject a spoiled copy. `--approve` writes passes to `approved.json` with a fingerprint of
+  the prompt and settings. The nightly job uses only approved models, so after changing a prompt or model run its evals
+  again (a test fails until you do). A full run is several hundred model calls and can use up the provider's session limit:
+  run one category at a time, and not in the hours before the nightly job.
+- Tables: `daily_content`, `content_help`, `content_spares`, `content_history` (outlives the content, so nothing repeats
+  soon), `content_answers`, `user_categories`, `users.help_lang`.
+
 Backup:
 
 ```bash
